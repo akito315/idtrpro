@@ -178,7 +178,7 @@ export function human(root,style=0){
   return animate(copy,torso,legs,arms)
  }
  const skin=hero?0xb47a59:style===1?0x995134:0x713720
- const shirt=hero?0x345a62:style===1?0xe6dab6:0xb85738
+ const shirt=hero?0x345a62:[0,0xe6dab6,0xb85738,0x3d7276,0x764356,0x324654,0xb08929,0x373940,0xe6a788][style]||0x715e95
  const pants=hero?0x887253:style===1?0x363638:0x34445a
  const b=new Batch(cloth)
  // The hero's pelvis and spine rotate about the hip line. Each child retains
@@ -280,11 +280,13 @@ export function human(root,style=0){
   legs.push({leg,knee,ankle})
  }
  const shade=shadow(base,1.13,.693)
+ base.rig={body,chest,neck,bag,legs,arms,shade}
  if(hero)return animateTraveller({base,body,chest,neck,bag,legs,arms,shade})
  pedestrians[style]=base.clone()
  return animate(base,body,legs,arms)
 }
 function animate(base,body,legs,arms){
+ base.rig={body,legs,arms}
  let phase=0,motion=0
  base.walk=(dt,speed,jump=0)=>{
   motion+=(clamp(speed/3)-motion)*(1-Math.exp(-dt*14))

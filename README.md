@@ -1,20 +1,30 @@
-# 印度旅行模擬器　0.5
+# 印度旅行模擬器　0.6
 
-今版係免費單機原型，用原創 3D 場景同遊戲程式，整合咗「嘟嘟車突圍」。程式可以離線玩，唔使帳號。設計文件同 UE5 原始碼屬開發參考。
+免費單機 3D 原型。由達拉維市集出發，穿過 Mithi 河去 BKC。按 **J** 選三幕主線、真人騷、五款車同五個挑戰。按 **G** 升空睇兩岸，**M** 睇街道圖。
+
+[逐項驗收清單](Docs/CHECKLIST.md)　·　[航拍](Game/dist/Aerial.png)　·　[地圖](Game/dist/Map.png)　·　[BKC](Game/dist/BKC.png)　·　[夜市](Game/dist/Bazaar.png)　·　[三碟咖哩飯](Game/dist/Pursuit.png)
 
 ## 快速下載
 
-**[開啟 0.5 下載頁](https://github.com/akito315/idtrpro/releases/tag/v0.5.0)**　下載之後可以離線玩，唔使另外安裝遊戲引擎。
+**[開啟 0.6 下載頁](https://github.com/akito315/idtrpro/releases/tag/v0.6.0)**　下載之後可以離線玩，唔使另外安裝遊戲引擎。
 
 | 你想做咩 | 喺 Assets 揀邊一份 |
 | --- | --- |
-| Windows 11 直接玩 | [Windows x64 遊戲包](https://github.com/akito315/idtrpro/releases/download/v0.5.0/India-Travel-Simulator-Windows-x64.zip)　全部解壓縮，開 `India Travel Simulator.exe` |
-| 免安裝，喺 Edge 或 Chrome 玩 | [離線 HTML](https://github.com/akito315/idtrpro/releases/download/v0.5.0/India-Travel-Simulator.html)　下載後雙擊檔案 |
-| 改遊戲或模型 | [原始碼及 Blender 模型](https://github.com/akito315/idtrpro/releases/download/v0.5.0/India-Travel-Simulator-Source.zip) |
+| Windows 11 直接玩 | [Windows x64 遊戲包](https://github.com/akito315/idtrpro/releases/download/v0.6.0/India-Travel-Simulator-Windows-x64.zip)　全部解壓縮，開 `India Travel Simulator.exe` |
+| 免安裝，喺 Edge 或 Chrome 玩 | [離線 HTML](https://github.com/akito315/idtrpro/releases/download/v0.6.0/India-Travel-Simulator.html)　下載後雙擊檔案 |
+| 改遊戲或模型 | [原始碼及 Blender 模型](https://github.com/akito315/idtrpro/releases/download/v0.6.0/India-Travel-Simulator-Source.zip) |
 | 閱讀設計 | [核心企劃書](Docs/Design.pdf) |
-| 試用 Unreal 技術框架 | [UE5 C++ 框架及指南](https://github.com/akito315/idtrpro/releases/download/v0.5.0/India-Travel-Simulator-UE5.zip) |
+| 試用 Unreal 技術框架 | [UE5 C++ 框架及指南](https://github.com/akito315/idtrpro/releases/download/v0.6.0/India-Travel-Simulator-UE5.zip) |
 
 ![印度旅行模擬器遊戲畫面](Game/dist/City.png)
+
+## 新玩法
+
+- **行人碰撞同追逐**　車輛撞到行人會造成受傷或死亡。通緝顯示三碟咖哩飯，逐級增加巡邏車、人力三輪、路障同黑衣追捕員。停車後按 Y 可處理首兩級。被捕重置任務。通緝期間暫停快速前往同轉換挑戰。
+- **車房同電台**　J 選車，U 安裝改裝，R 切換 87.9、103.4 或靜音。行近車按 F，接管慢車會觸發通緝。
+- **電影任務**　保住至少八成咖哩、停車埋位踩拍子、外掛火車送膠卷。另有「全城逃走中」真人騷。於 J 查看進度、重新選擇任務或放棄。駕駛或步行經過橙色膠卷就會收集。
+- **挑戰**　[外掛火車跑酷](Game/dist/Train.png) 用 A/D 換邊、空白鍵跳。[街頭小食](Game/dist/Food.png) 按空白鍵食、W 飲乳酪。[恒河 100 米](Game/dist/Swim.png) 用 A/D 輪流划水，左右方向鍵轉向。[河上電單車](Game/dist/Jet.png) 用 W 加速、A/D 轉向。Esc 回城，完場按 R 再試。
+- **航拍**　G 切換視角，滾輪調高度，拖曳或 Q/E 轉向。航拍期間城市繼續運作。
 
 ## 玩遊戲
 
@@ -51,8 +61,11 @@ npm run build
 node tests/motion.mjs
 node build.mjs --check
 python tests/integration.py
+python tests/events.py
+python tests/cityscapes.py
 cd ..
 node Tests/traffic.mjs
+node Tests/city.mjs
 node Tests/passport.mjs
 g++ -std=c++17 -Wall -Wextra -Werror -IPlugins/BharatChaos/Source/BharatChaos/Public Tests/kernel.cpp -o kernel-test
 ./kernel-test
@@ -68,6 +81,6 @@ python tools/windows.py /path/to/electron-v45.7.0-win32-x64.zip ../India-Travel-
 
 ## 實測範圍
 
-- 已檢查 Windows 壓縮檔 CRC、PE x64、啟動檔及遊戲內容。從壓縮檔抽出嘅遊戲資源經 Linux Electron 離線測試，未喺原生 Windows 執行。未測試 Steam 或簽署發行版。
-- Headless Chromium 驗證主城進入挑戰、響號、暫停、退出同選單重入。主城 17 項回歸檢查包括任務、上下車同兩區移動。規則測試含 36 組固定種子。遊戲畫面為即時 3D 原型，未達商業 3A 水準。
-- 單機主城採用簡化行人及交通。挑戰內五星完場。完整動態追逐、列車、游泳、電台、擴充故事同高階物理仍屬企劃或 UE 技術框架。C++17 只測試無引擎依賴嘅 TrafficKernel.h。未安裝 UE，無 Unreal 編譯結果、Cook 成品或 60 FPS 實測。
+可玩版使用免費 Three.js、WebGL 2 同 Electron。遊戲資源同桌面啟動流程經 Linux 環境測試，另核對 Windows x64 可執行檔及壓縮包內容。未喺 Windows 11 實機、Steam 或 Unreal Editor 驗證。場景及動作仍屬原型，未達電影級實拍效果，亦未確認穩定 60 FPS。
+
+遊戲用嘅地形同站名係合成場景，按參考地圖嘅相對位置重排，無用 Google 圖磚、相片貼圖或精確 GIS 測繪。城市主要係平地，部分景物只屬裝飾。遊戲事件同虛構警隊設計並非當地生活、安全、執法或水質資料。

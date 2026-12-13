@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-const source=await readFile(new URL('../Game/src/passport.js',import.meta.url),'utf8')
+const source=(await readFile(new URL('../Game/src/passport.js',import.meta.url),'utf8')).replace('./atlas.mjs',new URL('../Game/src/atlas.mjs',import.meta.url).href)
 const {passport}=await import('data:text/javascript,'+encodeURIComponent(source))
 const cache={}
 globalThis.localStorage={getItem:k=>cache[k],setItem:(k,v)=>cache[k]=v}
@@ -8,7 +8,7 @@ const dom={}
 const $=name=>dom[name]??={dataset:{},firstElementChild:{style:{}},lastElementChild:{}}
 const street=(x,y)=>({x,y}),player=street(0,36)
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
-const kiosks=[{position:street(-6,27)}]
+const kiosks=[{visible:true,position:street(-6,27)}]
 const config={$,player,street,distance,kiosks,message:()=>{}}
 const a=passport(config)
 a.tea()

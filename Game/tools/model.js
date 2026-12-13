@@ -6,19 +6,14 @@ import {city} from '../src/city'
 import {auto,car} from '../src/models'
 async function generate(){
  await Promise.all(['Hindi','Sign','Title','Stats'].map(f=>document.fonts.load('36px '+f)))
- const hero=human(scene);hero.name='Traveller';const pos=street(-2.42,37);const walk=onFoot(hero,pos,()=>true,ground);walk.reset(-.171)
+ const hero=human(scene);hero.name='Traveller';const pos=street(-2.42,68);const walk=onFoot(hero,pos,()=>true,ground);walk.reset(-.171)
  city()
  const r=auto(scene)
- place(r,-.314,35.763,.236)
+ place(r,-.314,66.64,0)
  const taxi=car(scene,0x10121d)
- place(taxi,-6.679,14.25,-.027)
- for(const [x,z,k] of [[-7.94,25,1],[7.95,24,2],[-7.92,9,2],[-7.92,-20,1]]){
+ place(taxi,-5.1,47,0)
+ for(const [x,z,k] of [[5.5,62,1],[-5.5,39,2],[-6,45,2],[6,52,1]]){
   const p=human(scene,k);place(p,x,z,k===1?3.1:.13);p.walk(.11,1.46)
- }
- for(let x of [-128,-64,0,64,128])for(let z of [-96,-32,32,96]){
-  if(!x&&z===32)continue
-  const a=(x+z+32)%128?car(scene,0xd6cdb8):auto(scene)
-  place(a,x-6.42,z+2)
  }
  scene.updateMatrixWorld(true)
  const meshes=[],objects=[],lookup=new Map()

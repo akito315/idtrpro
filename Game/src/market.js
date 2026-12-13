@@ -14,7 +14,7 @@ export function market(){
  }
  cart.decal(sign('chaiCart','#284a42','#ebce92','CHAI  •  ₹ 15','चाय'),0,.861,.444,1.389,.253)
  const prototype=cart.finish(new T.Group());prototype.name='Chai · Blender'
- for(const [x,z,heading] of [[-6.53,27.2,1.34],[6.69,17.4,-1.49],[6.59,-48,-1.8],[-6.58,94,1.516],[30.5,6.486,pi],[87,6.24,pi],[-87,-6.59,0]]){
+ for(const [x,z,heading] of [[-6.53,56.2,1.34],[6.69,27.4,-1.49],[-72,-27,-1.8],[-6.58,72,1.516],[-112,94,0],[137,59,pi],[-81,-64,0]]){
   const obj=place(prototype.clone(),x,z,heading)
   scene.add(obj);kiosks.push(obj)
  }

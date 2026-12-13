@@ -76,3 +76,27 @@ section button{background:#33374f;padding:12px 15px;margin:4px}
 #book{font-size:14px;line-height:1.72;color:#ffde95;margin-top:11px}
 #chai{position:absolute;left:50%;transform:translateX(-50%);bottom:22%;padding:10px 16px;color:var(--gold)}
 @media(max-height:650px){#vitals{margin-top:3px}section .logo{margin:0 auto 8px}section{padding:15px}#help p{margin:3px 0}#help{margin:8px 0}}
+#wanted{font-size:26px;display:flex;justify-content:flex-end;gap:2px;margin-top:6px}
+#wanted svg{width:100%;height:100%;stroke:none;fill:initial}
+#pursuit,#dj{background:#111726d9;padding:5px 9px;color:#ffe09b;border-radius:6px;font-size:13px;text-align:right}
+#heatFX{position:absolute;inset:0;box-shadow:inset 0 0 77px #d33427;pointer-events:none;opacity:0}
+#dj{position:absolute;bottom:2%;left:50%;translate:-50%;font-size:14px}#dj:empty{display:none}
+section{width:min(810px,95vw);padding:21px;scrollbar-color:#856e4f transparent}
+#hub{text-align:left}#hub h4{margin:14px 0 5px;color:#f7c659}
+#hub button{padding:8px 10px;margin:3px;font-size:14px}
+#hub small{display:block;color:#e6e4d4;line-height:1.6;text-align:center}
+#help{grid-template-columns:repeat(3,1fr);font-size:12px}
+#map{width:min(100%,60vh)}
+#event{position:fixed;inset:0;background:linear-gradient(0deg,#05080f80,transparent 27%,transparent 67%,#0e101848);text-shadow:0 2px 6px #151118;pointer-events:none}
+#ebox,#end,#enote,#ehelp{position:absolute;padding:17px 24px;background:#111925dc;border-radius:9px}
+#ebox{left:3vw;top:4vh;min-width:340px;border-left:4px solid #ffb339}
+#etag{font:18px Sign;letter-spacing:3px;color:#ffd06b}#etitle{margin:4px 0 6px}
+#track{background:#435161;height:6px;margin:12px 0 0}#track i{display:block;background:#ffbf4a;height:100%}
+#ehelp,#enote,#end,#gauge{left:50%;translate:-50%;text-align:center}
+#ehelp{bottom:4%;width:max-content;max-width:90vw}
+#enote{top:23%;color:#ffdf7d}#enote:empty{display:none}
+#gauge{position:absolute;bottom:23%;background:linear-gradient(to right,#d43a21 0%,#e0952b 34.7%,#4fbd83 34.7% 65.3%,#e0952b 65.3%,#d43a21);height:21px;width:36vw;border-radius:9px;box-shadow:0 2px 18px #120d21}
+#gauge i{position:absolute;top:-8px;width:8px;height:36px;translate:-50%;background:white;border-radius:4px}
+#end{top:32%;padding:22px 42px}#end h1{color:#ffd066}#end button{margin:5px;padding:13px 20px;background:#fdbd46;color:#171519}
+#book{font-size:13px}#hub button.done{color:#84efcd}#hub button:hover{background:#554e49}
+@media(max-height:740px){#ebox{scale:.86;transform-origin:left top}#ehelp{font-size:14px;padding:8px}}

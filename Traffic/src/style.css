@@ -5,11 +5,11 @@ header,aside,footer,#panel,#speed,#popup{position:absolute}
 header,footer{left:3.3vw}header,aside{top:4.5vh}aside,#speed{right:3.3vw}footer,#speed{bottom:4.5vh}
 header,footer,#speed,#popup{text-shadow:0 2px 4px #000b}
 .eyebrow,small{color:#ffe8bc;font-size:.87em;letter-spacing:.19em}
-h1{font:4em/.94 Title;margin:.09em 0 .15em;letter-spacing:-.024em}em,#stars,#ready{color:#ffcc49;font-style:normal}
+h1{font:4em/.94 Title;margin:.09em 0 .15em;letter-spacing:-.024em}em,#dishes,#ready{color:#ffcc49;font-style:normal}
 #life{display:flex;gap:5px}#life i{height:.34em;width:3.1em;background:#ffd051;transform:skewX(-13deg);box-shadow:0 1px 3px #18151075}
 aside{width:17.2em;background:linear-gradient(120deg,#111517e6,#171616bc);border-top:.19em solid #ffcd46;padding:.48em 1em .6em;border-radius:.2em}
 aside div{display:flex;align-items:center;justify-content:space-between;line-height:2.2;color:#eee5db;font-size:.93em}
-aside b{font:1.51em/1 Stats;color:white;letter-spacing:.03em}#stars{font:1.58em/1 sans-serif;letter-spacing:.07em}
+aside b{font:1.51em/1 Stats;color:white;letter-spacing:.03em}#dishes{font:1.16em/1 sans-serif;letter-spacing:.07em}
 footer div+div{display:flex;align-items:center;margin-top:.84em;gap:.57em}
 kbd,button{font:inherit;background:#171a1bee;color:white;padding:.25em .56em;border-radius:.27em;border:1px solid #fff4}
 #fill{background:#ffcf49;width:5.5em;height:.24em;transform-origin:left}

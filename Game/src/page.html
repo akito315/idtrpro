@@ -14,7 +14,7 @@
 </svg>
 <canvas id="world"></canvas>
 <div id="hud" hidden>
- <header>
+ <div id="heatFX"></div><div id="dj"></div><header>
   <div class="logo">印度<em>旅行模擬器</em><i></i></div>
   <div id="job">
    <div class="badge"><svg><use href="#parcel"/></svg></div>
@@ -28,7 +28,7 @@
    <button id="pause" title="暫停 (Esc)" aria-label="暫停"><svg viewBox="0 0 24 24" stroke="none" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
   </div>
   <div id="cash">₹ <span id="amount">∞</span></div>
- <div id="vitals"><div id="stat0" style="--bar:#fe7964"><i></i>生命<b></b></div><div id="stat1" style="--bar:#73efcf"><i></i>耐力<b></b></div><div id="stat2" style="--bar:#ffc655"><i></i>飢餓<b></b></div><div id="stat3" style="--bar:#95b7ff"><i></i>理智<b></b></div></div></aside>
+ <div id="wanted"></div><div id="pursuit" hidden></div><div id="vitals"><div id="stat0" style="--bar:#fe7964"><i></i>生命<b></b></div><div id="stat1" style="--bar:#73efcf"><i></i>耐力<b></b></div><div id="stat2" style="--bar:#ffc655"><i></i>飢餓<b></b></div><div id="stat3" style="--bar:#95b7ff"><i></i>理智<b></b></div></div></aside>
  <div id="marker"><div><svg><use href="#parcel"/></svg></div><b id="meters"></b></div>
  <div id="radar"><canvas id="mini" width="460" height="460"></canvas><div><svg><use href="#pin"/></svg><span id="zone">COLABA</span></div></div>
  <button id="chai" hidden>T　買奶茶　₹15</button><button id="race" hidden><kbd>B</kbd> 嘟嘟車突圍</button><button id="action"></button>
@@ -39,8 +39,8 @@
  <section>
   <div class="logo">印度<em>旅行模擬器</em><i></i></div>
   <div id="pauseMenu">
-   <div class="heading">遊戲暫停</div>
-   <div id="book"></div><div id="help">
+   <div class="heading">旅行手冊　·　J</div><div id="hub"></div>
+   <div id="book"></div><div id="help"><p><kbd>G</kbd> 航拍，滾輪升降</p><p><kbd>U</kbd> 改裝</p><p><kbd>R</kbd> 轉台</p><p><kbd>Y</kbd> 處理罰單</p><p><kbd>J</kbd> 旅行手冊</p>
     <p><kbd>W A S D</kbd> 行路或揸車</p><p><kbd>F</kbd> 上車／落車</p>
     <p><kbd>Shift</kbd> 跑步／加速</p><p><kbd>Space</kbd> 跳躍／手掣</p>
     <p><kbd>拖曳 / Q E</kbd> 轉視角</p><p><kbd>H</kbd> 響號</p>
@@ -53,10 +53,16 @@
   </div>
   <div id="mapMenu" hidden>
    <canvas id="map" width="720" height="720"></canvas>
-   <p><em>◆ 任務目標</em>　　 ▲ 你嘅位置　　 <span style="color:#6aebff">● 可用車輛</span>　○ 未探索</p>
-   <div class="jump">快速前往<br><button id="west">海旁豪宅區</button><button id="center">科拉巴市集</button><button id="east">達拉維巷仔</button></div><button id="closeMap">繼續遊戲</button>
+   <p><em>◆ 任務目標</em>　　 ▲ 你嘅位置　　 <span style="color:#6aebff">● 可用車輛</span>　○ 未探索　 <span style="color:#ffa854">■ 膠卷</span></p>
+   <div class="jump">快速前往<br><button id="west">BKC 商務區</button><button id="center">達拉維市集</button><button id="east">Sion 堡壘</button></div><button id="closeMap">繼續遊戲</button>
   </div>
  </section>
+</div>
+<div id="event" hidden>
+ <div id="ebox"><small id="etag"></small><h2 id="etitle"></h2><div id="edata"></div><div id="track"><i></i></div></div>
+ <div id="ehelp"></div><strong id="enote"></strong>
+ <div id="gauge" hidden><i></i></div>
+ <div id="end" hidden><h1 id="eresult"></h1><p id="edesc"></p><button id="again">R　再玩</button><button id="back">Enter　返主城</button></div>
 </div>
 <div id="loading"><div class="logo">印度<em>旅行模擬器</em><i></i></div><p id="status">載入印度旅行模擬器…</p></div>
 <script type="application/octet-stream" id="traffic-data">__TRAFFIC__</script>

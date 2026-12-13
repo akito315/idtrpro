@@ -5,7 +5,7 @@ function replay(){
  marker.visible=false
  sun.shadow.mapSize.set(1024,1024)
  const ease=t=>{t=clamp(t);return t*t*(3-2*t)}
- const start=()=>{player.copy(street(-2.42,37));walker.reset(-.171)}
+ const start=()=>{player.copy(street(-2.42,68));walker.reset(-.171)}
  start()
  window.capturePose=()=>{
   for(let k=0;k<5;k++){

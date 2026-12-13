@@ -6,6 +6,7 @@ root=Path(__file__).resolve().parents[1]
 temp=tempfile.TemporaryDirectory()
 work=Path(temp.name)
 traffic=work/'Traffic'
+shutil.copytree(root/'Shared',work/'Shared')
 shutil.copytree(root/'Traffic'/'src',traffic/'src')
 shutil.copy(root/'Traffic'/'build.mjs',traffic)
 (traffic/'node_modules').symlink_to(root/'Traffic'/'node_modules',target_is_directory=True)

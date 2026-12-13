@@ -1,0 +1,41 @@
+"""Capture the same shots as G / M / N in a locally loaded packaged build."""
+from playwright.sync_api import sync_playwright
+import shutil
+with sync_playwright() as api:
+ browser=api.chromium.launch(executable_path=shutil.which('chromium'),args=['--enable-unsafe-swiftshader'])
+ page=browser.new_page(viewport=dict(width=1440,height=810))
+ errors=[]
+ page.on('pageerror',lambda e:errors.append(str(e)))
+ page.on('console',lambda m:errors.append(m.text[:500]) if m.type=='error' else None)
+ page.route('**/*',lambda r:r.fulfill(path='dist/index.html',content_type='text/html') if r.request.url.endswith('index.html') else r.abort())
+ page.add_init_script("""window.requestAnimationFrame=f=>window.nextFrame=f;window.step=()=>window.nextFrame(performance.now()+130)""")
+ page.goto('http://localhost:3000/index.html')
+ page.wait_for_function('document.getElementById("loading").hidden',polling=100,timeout=65000)
+ def shot(name):
+  page.screenshot(path='dist/'+name+'.png',timeout=95000)
+  print(name,flush=True)
+ def frame():page.evaluate('step()')
+ page.keyboard.press('m')
+ shot('Map')
+ page.keyboard.press('m')
+ page.keyboard.press('g')
+ page.mouse.wheel(0,360)
+ frame()
+ shot('Aerial')
+ page.keyboard.press('g')
+ page.keyboard.press('m')
+ page.locator('#west').click()
+ page.keyboard.press('p')
+ frame()
+ shot('BKC')
+ page.keyboard.press('n')
+ page.evaluate('step();step();step();step();step()')
+ shot('Night')
+ page.keyboard.press('p')
+ page.keyboard.press('m')
+ page.locator('#center').click()
+ page.keyboard.press('p')
+ frame()
+ shot('Bazaar')
+ browser.close()
+ assert not errors,errors

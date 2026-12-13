@@ -108,7 +108,7 @@ void AGTAPlayerCharacter::AnimationGate(EBharatRideState Expected)
             NPC->SetActorEnableCollision(true);
             NPC->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
             Car->DriverNPC=nullptr;
-            if(auto* Wanted=GetWorld()->GetSubsystem<UWantedSubsystem>())Wanted->ChangeHeat(21);
+            if(auto* Wanted=GetWorld()->GetSubsystem<UWantedSubsystem>())Wanted->ChangeHeat(36);
         }
         Transition(EBharatRideState::Enter,EnterClip);
     }else if(State==EBharatRideState::Enter){

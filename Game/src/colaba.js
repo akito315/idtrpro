@@ -5,7 +5,7 @@ const brick=finish('brick'), timber=finish('teak'), tin=finish('metal'), plaster
 const both=[-1,1],colorful=[0x994333,0xc68724,0x475965,0x326054,0xd7c297,0x67473e]
 const fronts=[
  // business, Hindi, sign board, sign lettering, stucco, ground floor, upper floor layout, storeys
- ['COLABA CHAI','कोलाबा चाय','#66261c','#ffdd94',0xd5ae78,'chai',0,2],
+ ['DHARAVI CHAI','धारावी चाय','#66261c','#ffdd94',0xd5ae78,'chai',0,2],
  ['SAGAR HOTEL','सागर होटल','#244464','#e4d8bc',0xa2beb4,'hotel',1,3],
  ['KIRAN STORES','किरण स्टोर्स','#185353','#f4e2be',0xb89078,'fruit',2,2],
  ['RAJA TAXI','राजा टैक्सी','#db9a2e','#261c1d',0xc9c2b7,'garage',1,1],

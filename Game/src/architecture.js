@@ -11,7 +11,7 @@ export function instance(parent,key,fn,x,y,z,a=0){
  const node=kit.clone();node.position.set(x,y,z);node.rotation.y=a;parent.add(node)
  return node
 }
-function dharavi(root,w,id){
+export function dharavi(root,w,id){
  const b=new Batch(plaster),m=new Batch(tin),wall=new Batch(brick),g=new Batch(glass)
  const cl=[0x91442e,0x536e70,0xab9073,0x647666,0xa8775e,0x727475,0x99836a,0x415554][id]
  const h=4.866+id%3*.61+(id%2)*.36
@@ -107,7 +107,7 @@ function dharavi(root,w,id){
  }
  b.finish(root);m.finish(root);wall.finish(root);g.finish(root)
 }
-function malabar(root,w,id){
+export function malabar(root,w,id){
  const b=new Batch(marble),m=new Batch(wood),g=new Batch(glass),levels=7+id*2
  const unit=3.383,height=levels*unit
  b.box(0x867c6b,0,height*.5,-.803,w-.033,height,.294)
@@ -159,42 +159,4 @@ function malabar(root,w,id){
  }
  b.box(0xddd4c5,0,height,.102,w+.327,.321,2.264)
  b.finish(root);g.finish(root);m.finish(root)
-}
-export function quarter(parent,zone,x,z,width){
- const root=group(parent,x,0,z);root.name='Courtyard '+zone
- const rich=zone==='Malabar',east=zone==='Dharavi'
- const walls=new Batch(),n=rich?1:east?3:2
- const id=Math.floor(rng()*3),height=rich?(7+id*2)*3.383:east?4.82:7.565
- const depth=rich?1.22:east?.763:1.891
- walls.box(east?0x625249:0x806655,0,height*.5,0,width-2*depth,height,width-2*depth)
- for(let m=0;m<4;m++){
-  const face=group(root,0,0,0,m*pi/2);face.name='Frontage'
-  const start=((parent.position.x+96)*3+(parent.position.z+96)+m*5+(x>0?7:0)+(z>0?3:0))%12
-  const split=rich?0:east?0:[-.85,.65,.045][(start+m)%3]
-  let left=-width/2
-  for(let j=0;j<n;j++){
-   const span=width/n+split*(j?-1:1)
-   let k=rich?id:east?(start*3+j*5+Math.floor(rng()*3))%8:(start+j*7)%12
-   const wx=parent.position.x+x,wz=parent.position.z+z
-   if(m===1&&wx>-21&&wx<-10&&parent.position.z===32)k=z>0?[3,9][j]:[0,1][j]
-   if(m===3&&wx<21&&wx>10&&parent.position.z===32)k=z>0?[2,8][j]:[5,4][j]
-   if(!rich&&!east&&parent.position.z===-32&&Math.abs(wx)<21&&z>0)k=m===1?[10,9][j]:m===3?[7,6][j]:k
-   const facade=instance(face,zone+' facade '+k,o=>(rich?malabar:east?dharavi:shop)(o,width/n,k),left+span/2,0,width/2)
-   facade.scale.x=span/(width/n)
-   const high=rich?height:east?4.866+k%3*.61+(k%2)*.36:4.474+[2,3,2,1,3,3,3,1,2,2,2,1][k]*3.159
-   // Roof returns turn every facade into a solid volume even above neighbouring shops.
-   walls.at(0,0,0,m*pi/2,()=>{
-    walls.box(east?0x675344:0x938174,left+span/2,high-.061,width/2-depth*.616-1.03,span,.168,depth+1.826)
-    for(let d of both)walls.box(0x877662,left+span/2+d*(span*.5-.1),(height+high)*.5,width/2-depth, .171,Math.abs(high-height)+.088,1.944*depth)
-   })
-   left+=span
-  }
- }
- if(!rich)for(let i of both){
-  walls.tube(0x212429,i*4.83,height+1.306,3,1.04,2.455,12)
-  for(let j=0;j<5;j++)walls.tube(0x3c3b3a,i*4.83,height+.29+j*.492,3,1.071,.06,12)
-  walls.tube(iron,-4.8,height+1.6,-3,.052,3.3)
-  walls.tube(0xb1aba1,-4.8,height+2.61,-3,.474,.079,16,1,.911)
- }
- walls.finish(root)
 }

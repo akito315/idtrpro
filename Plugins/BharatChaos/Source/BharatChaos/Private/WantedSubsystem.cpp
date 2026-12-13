@@ -29,8 +29,8 @@ void UWantedSubsystem::ChangeHeat(float Amount)
     if(Amount>0)Quiet=12;
     Heat=FMath::Clamp(Heat+Amount,0.f,100.f);
     Dirty=true;
-    const int32 NewStars=Bharat::Stars(Heat);
-    if(NewStars!=Stars){Stars=NewStars; Publish=0;NextSpawn=FMath::Min(NextSpawn,1.f);}
+    const int32 NewPlates=Bharat::Plates(Heat);
+    if(NewPlates!=Plates){Plates=NewPlates; Publish=0;NextSpawn=FMath::Min(NextSpawn,1.f);}
 }
 void UWantedSubsystem::SetScreenFX(APostProcessVolume* Volume,UMaterialInterface* Parent)
 {
@@ -60,14 +60,14 @@ void UWantedSubsystem::Tick(float Dt)
     if(Dirty && Publish<=0){
         Dirty=false;Publish=.1f;
         if(Overlay)Overlay->SetScalarParameterValue(TEXT("Heat01"),Heat*.01f);
-        OnWantedChanged.Broadcast(Stars,Heat*.01f);
+        OnWantedChanged.Broadcast(Plates,Heat*.01f);
     }
     Active.RemoveAll([](const auto& P){return !P.IsValid()||!P->Occupant.IsValid();});
-    if(!Stars){
+    if(!Plates){
         for(auto& P:Active)if(P->Occupant.IsValid())P->Occupant->SetLifeSpan(3.f);
         Active.Reset();
-    }else if(NextSpawn<=0 && Active.Num()<Stars+1){
-        NextSpawn=FMath::Max(3.f,9.f-Stars); SpawnResponse();
+    }else if(NextSpawn<=0 && Active.Num()<Plates+1){
+        NextSpawn=FMath::Max(3.f,9.f-Plates); SpawnResponse();
     }
 }
 void UWantedSubsystem::SpawnResponse()
@@ -81,12 +81,12 @@ void UWantedSubsystem::SpawnResponse()
     GetViewFrustumBounds(Frustum,Projection.ComputeViewProjectionMatrix(),true);
     const FVector Origin=PC->GetPawn()->GetActorLocation();
     const FVector Along=PC->GetPawn()->GetActorForwardVector();
-    const bool WantBarrier=Stars>=4 && Active.Num()%3==1;
+    const bool WantBarrier=Plates>=3 && Active.Num()%3==1;
     ABharatDispatchPoint* Pick=nullptr;
     double Best=MAX_dbl;
     for(TActorIterator<ABharatDispatchPoint> It(GetWorld());It;++It){
         auto& Point=**It;
-        if(!Point.Unit||Point.RequiredStars>Stars||Point.Occupant.IsValid()||(Point.Roadblock&&Stars<4))continue;
+        if(!Point.Unit||Point.RequiredPlates>Plates||Point.Occupant.IsValid()||(Point.Roadblock&&Plates<3))continue;
         const FVector Q=Point.GetActorLocation(),Delta=Q-Origin;
         const double Dist=Delta.Size();
         if(Dist<3200||Dist>14000||Frustum.IntersectSphere(Q,FMath::Max(150.f,Point.BoundsRadius)))continue;

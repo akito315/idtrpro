@@ -18,7 +18,7 @@ export function texture(ctx){
  const t=new T.CanvasTexture(ctx.canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
 }
 // Draw shop signs, decals and road furniture from a shared texture atlas.
-const sheet=canvas(2048,2048), atlas=texture(sheet),tiles=new Map()
+const sheet=canvas(2048,4096), atlas=texture(sheet),tiles=new Map()
 export const graphic=new T.MeshLambertMaterial({map:atlas,vertexColors:true,alphaTest:.35,side:T.DoubleSide})
 const solid=finish('stone')
 export const lettering=sheet.canvas
@@ -28,7 +28,7 @@ export function label(key,draw){
  sheet.save();sheet.translate(x,y);sheet.beginPath();sheet.rect(0,0,512,128);sheet.clip();draw(sheet);sheet.restore()
  atlas.needsUpdate=true
  const geo=new T.PlaneGeometry(1,1,14,2),uv=geo.attributes.uv
- for(let j=0;j<uv.count;j++)uv.setXY(j,(x+2+uv.getX(j)*508)/2048,1-(y+2+(1-uv.getY(j))*124)/2048)
+ for(let j=0;j<uv.count;j++)uv.setXY(j,(x+2+uv.getX(j)*508)/2048,1-(y+2+(1-uv.getY(j))*124)/4096)
  tiles.set(key,geo);return geo
 }
 export function sign(key,bg,fg,line,hindi='',font='Sign'){

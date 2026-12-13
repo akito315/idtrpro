@@ -99,16 +99,16 @@ NPC Controller 加 AI Perception Hearing，半徑 1900 cm，開 Detect Neutrals�
 
 ## 熱度規則
 
-撞擊輸入為法向衝量 J，單位 kg·cm/s。先扣除 110000，再除以 17500，夾至 0–32。另一部分為破壞值乘 0.025，夾至 0–28。兩者加至 0–100 嘅熱度。0 無星，之後每 20 點一星，向上取整。例子為 J 等於 285000，破壞值 600，得 10 + 15 = 25，即兩星。
+撞擊輸入為法向衝量 J，單位 kg·cm/s。先扣除 110000，再除以 17500，夾至 0–32。另一部分為破壞值乘 0.025，夾至 0–28。兩者加至 0–100 嘅熱度。0 無通緝，1–35、36–70、71–100 依次亮起一至三碟咖哩飯，熱度有小數時向上取整。例子為 J 等於 285000，破壞值 600，得 10 + 15 = 25，即一碟。
 
 - 同架車 0.32 秒內嘅連續碰撞只計一次，近乎水平地面嘅接觸會被忽略。要精確計價可改為每個受撞物一個冷卻戳，並接 Geometry Collection Break Event。
-- 換走 NPC 司機加 21 熱度。任務亦可呼叫 ChangeHeat。最後一次正增量後等 12 秒，每秒退 1.6。UI 最多每秒發送約十次更新，改星時優先發布。
-- 關卡放 ABharatDispatchPoint，Unit 指定可生成嘅虛構巡邏車或路障藍圖。車輛用自己的巡邏控制器或路線資產。Roadblock 僅四星起可用。BoundsRadius 要包住整個單位，預設 600 cm。相機投影資料缺失、位置被佔用或出現範圍與視錐相交就跳過。全部候選無效時延遲再試。
-- 生成預算為星數加一，存活時間上限 55 秒。框架揀選不同方向嘅出勤點，前後場角色由藍圖定義。尚需模型、事件行為同關卡節點，並未隨附完整警隊 AI。
+- 換走 NPC 司機加 36 熱度。任務亦可呼叫 ChangeHeat。最後一次正增量後等 12 秒，每秒退 1.6。UI 最多每秒發送約十次更新，通緝改變時優先發布。
+- 關卡放 ABharatDispatchPoint，Unit 指定可生成嘅虛構巡邏車或路障藍圖。車輛用自己的巡邏控制器或路線資產。Roadblock 僅第三碟亮起時可用。BoundsRadius 要包住整個單位，預設 600 cm。相機投影資料缺失、位置被佔用或出現範圍與視錐相交就跳過。全部候選無效時延遲再試。
+- 生成預算為亮起嘅碟數加一，存活時間上限 55 秒。框架揀選不同方向嘅出勤點，前後場角色由藍圖定義。尚需模型、事件行為同關卡節點，並未隨附完整警隊 AI。
 
 ## WBP_TravelHUD
 
-1. Controller BeginPlay → Create Widget → Add to Viewport。Construct 取得 Wanted World Subsystem，讀 Stars 初始化，綁定 OnWantedChanged。Destruct 解除綁定。右上角五枚自製圖示按索引切換，Heat01 驅動亮度。
+1. Controller BeginPlay → Create Widget → Add to Viewport。Construct 取得 Wanted World Subsystem，讀 Plates 初始化，綁定 OnWantedChanged。Destruct 解除綁定。右上角三碟咖哩飯圖示按索引切換，Heat01 驅動亮度。
 2. 每 0.1 秒 ReadBlips(9000)，得到以玩家為中心嘅三維座標。X 向右、Y 向下、Z 表示相對高度。用 Widget 中心加 XY 乘圓盤半徑定位，Yaw 旋轉箭嘴。高度差超過 300 cm 加上下符號。OnPaint 畫路網時把相鄰節點世界座標送入 MapSpace 再裁切到圓形遮罩。
 3. 建 Unbound Post Process Volume，Material Domain 選 Post Process。以畫面邊緣遮罩乘 Heat01，加入低強度琥珀色暗角，中央保留原色。BeginPlay 呼叫 SetScreenFX(Volume, Material)。關閉特效時傳空值。可在設定中提供減少動態效果選項。
 4. 固定鏡頭先令所有候選點都在畫內，確認沒有單位突然出現。切換鏡頭、重新進入載具、打開地圖，再檢查 UI 是否重複綁定。

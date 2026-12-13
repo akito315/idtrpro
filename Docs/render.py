@@ -45,7 +45,7 @@ with sync_playwright() as p:
   for ix,part in enumerate(chunks):
    data=subprocess.run(['pandoc','-f','markdown-smart','-t','html5','--wrap=none'],input=part,text=True,capture_output=True,check=True).stdout
    data=re.sub('src="([^"]+)"',embed,data)
-   doc+=f'<section><header><b>INDIA TRAVEL SIMULATOR</b><span>{heading}</span></header><article>{data}</article><footer><span>MUMBAI　 /　 0.5</span><span>{ix+1:02d}　/　{len(chunks):02d}</span></footer></section>'
+   doc+=f'<section><header><b>INDIA TRAVEL SIMULATOR</b><span>{heading}</span></header><article>{data}</article><footer><span>MUMBAI　 /　 0.6</span><span>{ix+1:02d}　/　{len(chunks):02d}</span></footer></section>'
   page.set_content(doc+'</body></html>')
   page.evaluate('document.fonts.ready')
   result=page.evaluate("""Array.from(document.querySelectorAll('article')).map(a=>{

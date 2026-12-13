@@ -1,6 +1,7 @@
+import {nodes,stamps} from './atlas.mjs'
 // A passport stamp is awarded on entering a landmark, regardless of transport.
 export function passport({$,player,street,distance,kiosks,message}){
- const points=[[0,36],[96,-32],[-96,32],[0,-128],[128,0],[32,-32],[-128,64],[0,64],[64,-64]]
+ const points=stamps.map(k=>nodes[k])
  const locations=points.map(([x,y])=>street(x,y))
  const clamp=x=>Math.max(0,Math.min(100,x))
  const state={stamps:0,paid:0,score:0,record:0}
@@ -21,7 +22,7 @@ export function passport({$,player,street,distance,kiosks,message}){
   save()
  }
  function tea(){
-  if(!kiosks.some(k=>distance(k.position,player)<4.6)){message('行近茶檔就可以買奶茶');return}
+  if(!kiosks.some(k=>k.visible&&distance(k.position,player)<4.6)){message('行近茶檔就可以買奶茶');return}
   health=clamp(health+18);mind=clamp(mind+30);energy=100;hunger=clamp(hunger-35)
   state.paid+=15;save();message('奶茶　− ₹15　·　耐力回滿　·　餘額 ₹∞')
  }
@@ -54,7 +55,10 @@ export function passport({$,player,street,distance,kiosks,message}){
    const row=$('stat'+i),v=Math.round(values[i])
    if(row.dataset.v!=v){row.dataset.v=v;row.firstElementChild.style.width=v+'%';row.lastElementChild.textContent=v}
   }
-  $('chai').hidden=!onFoot||!kiosks.some(k=>distance(k.position,player)<4.6)
+  $('chai').hidden=!onFoot||!kiosks.some(k=>k.visible&&distance(k.position,player)<4.6)
  }
- return {stats,result,tea,tick,impact,show,locations,stamped:i=>!!(state.stamps&(1<<i)),canRun:()=>!rest&&mind>5}
+ function reward(cost,hp=0,food=0,sanity=0,stamina=0){
+  state.paid+=cost;health=clamp(health+hp);hunger=clamp(hunger-food);mind=clamp(mind+sanity);energy=clamp(energy+stamina);save()
+ }
+ return {stats,result,tea,tick,impact,show,locations,reward,read:()=>({...state,health,energy,hunger,mind}),stamped:i=>!!(state.stamps&(1<<i)),canRun:()=>!rest&&mind>5}
 }

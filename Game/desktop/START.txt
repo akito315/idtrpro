@@ -1,9 +1,14 @@
-India Travel Simulator  |  印度旅行模擬器     0.5     Windows x64
+India Travel Simulator  |  印度旅行模擬器     0.6     Windows x64
 
 請先將整個 ZIP 解壓縮到本機，再開啟 India Travel Simulator.exe。
 程式需要同資料夾裏面嘅 resources、locales 同 DLL，唔好獨立搬走 EXE。
 唔需要安裝 Node、Python、Blender 或瀏覽器。需要支援 WebGL 2 嘅顯示卡同驅動程式。
 
+J                   旅行手冊，選主線、五項挑戰、車房及查看收藏
+G                   航拍鏡頭，滾輪升降，再撳 G 返回
+U                   改裝目前載具
+R                   轉台，重複按可關閉
+Y                   通緝一至兩碟時停車處理罰單
 B                   進入嘟嘟車突圍／返回城市
 挑戰內用 W 或 ↑ 出發，空白鍵響號，Esc 暫停，完場按 R 再玩。
 
@@ -15,7 +20,7 @@ F                   上車／停低後落車
 滑鼠拖曳             轉動鏡頭
 滑鼠滾輪             步行鏡頭遠近
 Q E                 徒步轉視角
-M                   地圖，快速前往市集、達拉維、馬拉巴山
+M                   地圖，快速前往達拉維市集、BKC、Sion
 N                   日景／夜景
 P                   隱藏或顯示介面
 V                   音效

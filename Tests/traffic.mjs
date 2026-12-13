@@ -12,15 +12,15 @@ const step=(s,n,steer=0,gas=false,brake=false)=>advance(s,{steer,gas,brake},n)
 }
 {
  const s=blank()
- for(let i=1;i<=5;i++){
-  add(s,'cow',0,2,0);step(s,.3);assert.equal(s.stars,i)
+ for(let i=1;i<=3;i++){
+  add(s,'cow',0,2,0);step(s,.3);assert.equal(s.dishes,i)
  }
  assert.equal(s.hp,3);assert(s.over)
  const end=s.time;step(s,.3);assert.equal(end,s.time)
 }
 {
  const s=blank()
- add(s,'walker',0,.5,0);step(s,.2);assert.equal(s.stars,1)
+ add(s,'walker',0,.5,0);step(s,.2);assert.equal(s.dishes,1)
  for(let i=1;i<=3;i++){
   add(s,'truck',0,6,0);step(s,2.2);assert.equal(s.hp,3-i)
  }
@@ -47,7 +47,7 @@ for(let i=0;i<36;i++){
   step(s,1/24,Math.sin(t*.06),true)
   if(t%48===0)honk(s)
   assert(s.entities.every(e=>Number.isFinite(e.x+e.d)))
-  assert(s.hp>=0&&s.stars<=5&&s.entities.length<60)
+  assert(s.hp>=0&&s.dishes<=3&&s.entities.length<60)
  }
 }
-console.log('Horn cone, cooldown, star and damage limits, end state, near misses, scoring, cow stop, steering, speed and 36 seeded runs passed')
+console.log('Horn cone, cooldown, plate and damage limits, end state, near misses, scoring, cow stop, steering, speed and 36 seeded runs passed')

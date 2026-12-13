@@ -93,20 +93,26 @@ export function debris(root,x,z,a){
  piece.scale.set(.65+rng()*.62,.76+rng()*.36,.87+rng()*.113)
 }
 export function skyline(){
- const b=new Batch()
+ const b=new Batch(),windows=new Batch(glass)
  for(let i=0;i<4;i++)b.at(0,0,0,i*pi/2,()=>{
-  for(let j=0;j<27;j++){
+  windows.at(0,0,0,i*pi/2,()=>{for(let j=0;j<27;j++){
    let x=(j-13)*16.7+rng()*7,w=8+rng()*14,h=17+Math.pow(rng(),1.62)*67,z=-195-rng()*37
    const concrete=pick([0x726864,0x969189,0x979084,0xabb0b7])
-   b.box(0x42505a,x,h*.5,z,w,h,11)
+   windows.box(0x42505a,x,h*.5,z,w,h,11)
+   if(j%5===2){
+    windows.box(0x3f5355,x+w*.18,h*1.055,z,w*.64,h*.251,9.76)
+    b.box(concrete,x+w*.18,h*1.18,z,w*.69,1.069,10.01)
+   }else if(j%3===0){
+    for(let i=0;i<4;i++)b.box(concrete,x,h+i*1.12,z,w+.6-i*1.3,1.19,11.66-i)
+   }
    for(let k=1;k<h;k+=3.506)b.box(concrete,x,k,z,w+.65,.61,11.66)
    for(let k=0;k<6;k++)b.box(concrete,x+(k/5-.5)*w,h*.5,z,.36,h,11.47)
    b.box(concrete,x,h,z,w+.78,1.18,11.511)
    b.box(0x675950,x,h+1.292,z,w*.655,2.084,7)
    b.tube(0x726660,x,h+3.178,z,.105,5.96)
-  }
+  }})
  })
- const distant=b.finish(scene);distant.name='Mumbai skyline'
+ windows.finish(scene).children[0].castShadow=false;const distant=b.finish(scene);distant.name='Mumbai skyline'
  distant.children[0].castShadow=false
  const ocean=new T.Mesh(new T.PlaneGeometry(590,590),glass.clone())
  ocean.material.vertexColors=false;ocean.material.color.set(0x42636e)
@@ -134,6 +140,7 @@ export function skyline(){
   c=mix(c,vec3(1.,1.,.86),1.-smoothstep(.035,.037,d));
   vec3 dusk=mix(vec3(.095,.081,.079),vec3(.005,.012,.033),smoothstep(-.07,.39,v.y));
   c=mix(c,dusk*(.65+cloud*.52),smoothstep(.0,.88,night));
+  c+=vec3(.27,.31,.34)*smoothstep(.7,1.,night)*(1.-smoothstep(.008,.011,d));
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`}))

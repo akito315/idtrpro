@@ -1,3 +1,4 @@
+import {plates} from '../../Shared/curry'
 import {create,honk,advance,COOLDOWN} from './traffic.mjs'
 import {createView} from './street'
 const $=id=>document.getElementById(id),keys=new Set()
@@ -30,7 +31,7 @@ function events(){
    for(let hz of [396,502]){tone(hz,.45,0,'sawtooth');tone(hz,.38,.166,'sawtooth')}
    if(e.count)popup('響號　·　'+e.count+' 個讓路')
   }
-  if(e.type==='impact'){tone(92,.57,0,'square');popup(e.star?'通緝　+1 ★':'車身受損')}
+  if(e.type==='impact'){tone(92,.57,0,'square');popup(e.star?'通緝　+1 碟咖哩飯':'車身受損')}
   if(e.type==='graze'){tone(603,.3);tone(902,.4,.066);popup('擦身　×'+e.chain+'　+'+e.points)}
  }
 }
@@ -38,7 +39,7 @@ function popup(t){$('popup').textContent=t;until=s.time+1.05}
 function hud(){
  $('clock').textContent=clock(s.time)
  $('points').textContent=String(s.score).padStart(6,'0')
- $('stars').textContent='★'.repeat(s.stars)+'☆'.repeat(5-s.stars)
+ plates($('dishes'),s.dishes)
  $('km').textContent=mode==='ready'?0:Math.round(s.speed*3.6)
  $('ready').textContent=s.horn?s.horn.toFixed(1)+' s':'可用'
  $('fill').style.transform='scaleX('+(1-s.horn/COOLDOWN)+')'
@@ -57,7 +58,7 @@ function show(next){
  mode=next;keys.clear();dirty=true
  if(volume)volume.gain.setTargetAtTime(0,ctx.currentTime,.055)
  $('panel').hidden=false;$('popup').textContent='';$('go').disabled=false
- $('title').textContent=next==='ready'?'嘟嘟車突圍':next==='paused'?'暫停':s.stars===5?'五星通緝':'車身損毀'
+ $('title').textContent=next==='ready'?'嘟嘟車突圍':next==='paused'?'暫停':s.dishes===3?'三碟咖哩飯　·　被捕':'車身損毀'
  $('go').textContent=next==='ready'?'W　出發':next==='paused'?'Esc　繼續':'R　再玩'
  if(next==='over'){
   save()

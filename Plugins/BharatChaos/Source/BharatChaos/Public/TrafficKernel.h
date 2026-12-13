@@ -64,7 +64,7 @@ inline float Pressure(float oldValue, int queue, float downstream, bool closed) 
 inline float Heat(float impulse, float damage) {
     return std::clamp((impulse-110000.f)/17500.f,0.f,32.f)+std::clamp(damage*.025f,0.f,28.f);
 }
-inline int Stars(float heat) {
-    return heat<=0 ? 0 : std::min(5,static_cast<int>(std::ceil(heat/20.f)));
+inline int Plates(float heat) {
+    return heat<=0 ? 0 : std::min(3,static_cast<int>(std::ceil(heat/35.f)));
 }
 }

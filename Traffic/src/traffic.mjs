@@ -4,7 +4,7 @@ const bounds={bike:[.36,.89],truck:[1.18,3.25],cow:[1.10,.427],walker:[.29,.27]}
 const clamp=(a,l,r)=>Math.max(l,Math.min(r,a))
 const sign=a=>a<0?-1:1
 export function create(random=Math.random){
- const s={random,time:0,score:0,stars:0,hp:3,x:0,vx:0,distance:0,speed:12,age:0,next:6,
+ const s={random,time:0,score:0,dishes:0,hp:3,x:0,vx:0,distance:0,speed:12,age:0,next:6,
   entities:[],serial:0,horn:0,flash:0,immune:0,chain:0,combo:0,events:[],over:false}
  // The opening scene has four readable silhouettes and a clear gap down the middle.
  add(s,'bike',-2.5,7,8)
@@ -51,12 +51,12 @@ function impact(s,a){
  a.hit=true;a.done=true
  s.chain=s.combo=0
  const star=a.kind==='cow'||a.kind==='walker'
- if(star)s.stars=Math.min(5,s.stars+1)
+ if(star)s.dishes=Math.min(3,s.dishes+1)
  else if(s.immune<=0){s.hp--;s.immune=1.24}
  else return
  s.speed=Math.max(6,s.speed*.66);s.flash=.42
  s.events.push({type:'impact',kind:a.kind,star})
- if(!s.hp||s.stars>=5)s.over=true
+ if(!s.hp||s.dishes>=3)s.over=true
 }
 function tick(s,k,dt){
  const level=Math.min(1,s.time/90)

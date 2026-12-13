@@ -14,7 +14,7 @@ int main() {
     auto stop=Choose({212,101,780,920,0,400,false},{{510,-180,195,108,150,0},{510,180,195,108,150,0}});
     assert(stop.Brake && stop.Speed==0);
     assert(Pressure(0,0,1,false)>0 && Pressure(.4f,0,0,false)<.4f);
-    assert(Stars(0)==0 && Stars(20)==1 && Stars(21)==2 && Stars(100)==5);
+    assert(Plates(0)==0 && Plates(20)==1 && Plates(35)==1 && Plates(36)==2 && Plates(70)==2 && Plates(71)==3 && Plates(100)==3);
     assert(Heat(99000,0)==0 && Heat(500000,1500)>40);
     std::cout << "Traffic kernel passed\n";
 }

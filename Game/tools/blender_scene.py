@@ -7,7 +7,7 @@ args=sys.argv[sys.argv.index('--')+1:]
 folder=Path(args[0]); target=Path(args[1]).resolve()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
-scene.name='Mumbai Rush | Peninsula'
+scene.name='India Travel Simulator | Mithi'
 info=json.loads((folder/'mesh.json').read_text())
 buf=(folder/'mesh.bin').read_bytes()
 signs=bpy.data.images.load(str(folder/'lettering.png'));signs.name='Hand lettered signs';signs.pack()
@@ -128,11 +128,11 @@ def shot(name,xyz,aim,lens):
     ob.location=axis @ Vector(xyz)
     ob.rotation_euler=(axis @ Vector(aim)-ob.location).to_track_quat('-Z','Y').to_euler()
     return ob
-scene.camera=shot('01 | Colaba',(-.95,1.66,40.93),(-.95,1.02,31),21)
-shot('02 | Dharavi',(70.7,1.692,-15),(91,1.21,-12),23)
-shot('03 | Malabar Hill',(-120,1.71,69),(-107,3.11,53),21)
+scene.camera=shot('01 | Dharavi',(-1.96,1.66,71.93),(-1.96,1.02,62),21)
+shot('02 | Sion',(45,1.692,70),(92,1.21,48),23)
+shot('03 | BKC',(-17,1.71,-63),(59,3.11,-64),21)
 shot('04 | Master plan',(-61,347,179),(0,0,0),22)
-shot('05 | Harbour',(-42,38,86),(14,0,16),30)
+shot('05 | Mithi River',(-42,38,86),(14,0,16),30)
 world=bpy.data.worlds.new('Mumbai | late sun');world.use_nodes=True;scene.world=world
 sky=world.node_tree.nodes.new('ShaderNodeTexSky')
 sky.sky_type='NISHITA';sky.sun_elevation=.347;sky.sun_rotation=1.79;sky.sun_disc=False
