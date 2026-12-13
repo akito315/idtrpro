@@ -1,0 +1,13 @@
+node_modules/
+Game/dist/check.html
+Game/dist/model.html
+Game/dist/reel.html
+*.blend1
+*.exe
+*.zip
+*.mp4
+__pycache__/
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/

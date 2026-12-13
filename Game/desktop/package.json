@@ -1,0 +1,8 @@
+{
+  "name": "india-travel-simulator",
+  "version": "0.5.0",
+  "productName": "India Travel Simulator",
+  "description": "India Travel Simulator | 印度旅行模擬器",
+  "private": true,
+  "main": "main.cjs"
+}

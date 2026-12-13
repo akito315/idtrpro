@@ -1,0 +1,12 @@
+{
+ "FileVersion":3, "Version":1, "VersionName":"0.1", "FriendlyName":"Bharat Chaos",
+ "Description":"Single-player prototype systems for India Travel Simulator",
+ "Category":"Gameplay", "CanContainContent":true,
+ "Modules":[{"Name":"BharatChaos","Type":"Runtime","LoadingPhase":"Default"}],
+ "Plugins":[
+  {"Name":"MassEntity","Enabled":true},{"Name":"MassGameplay","Enabled":true},
+  {"Name":"ZoneGraph","Enabled":true},{"Name":"ChaosVehiclesPlugin","Enabled":true},
+  {"Name":"Niagara","Enabled":true},{"Name":"Metasound","Enabled":true},
+  {"Name":"PoseSearch","Enabled":true},{"Name":"MotionWarping","Enabled":true}
+ ]
+}

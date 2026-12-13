@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-HK">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>India Travel Simulator ｜ 印度旅行模擬器</title>
+<style>/*css*/</style>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM15 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+ <symbol id="mute" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM16 9l6 6m0-6-6 6"/></symbol>
+ <symbol id="parcel" viewBox="0 0 24 24"><path d="M12 2 2.8 7v10l9.2 5 9.2-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.6l9.2 5v4"/></symbol>
+ <symbol id="pin" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 23S3 14 3 10a9 9 0 1 1 18 0c0 4-9 13-9 13Zm0-10a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z"/></symbol>
+ <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.6 1.6m12.8 12.8L20 20m0-16-1.6 1.6M5.6 18.4 4 20"/></symbol>
+</svg>
+<canvas id="world"></canvas>
+<div id="hud" hidden>
+ <header>
+  <div class="logo">印度<em>旅行模擬器</em><i></i></div>
+  <div id="job">
+   <div class="badge"><svg><use href="#parcel"/></svg></div>
+   <div><div id="mission"></div><div id="task"></div></div>
+  </div>
+ </header>
+ <aside>
+  <div class="row">
+   <div id="time"><svg><use href="#sun"/></svg><b id="clock">17:30</b></div>
+   <button id="audio" title="音效 (V)" aria-label="音效"><svg><use id="speaker" href="#sound"/></svg></button>
+   <button id="pause" title="暫停 (Esc)" aria-label="暫停"><svg viewBox="0 0 24 24" stroke="none" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
+  </div>
+  <div id="cash">₹ <span id="amount">∞</span></div>
+ <div id="vitals"><div id="stat0" style="--bar:#fe7964"><i></i>生命<b></b></div><div id="stat1" style="--bar:#73efcf"><i></i>耐力<b></b></div><div id="stat2" style="--bar:#ffc655"><i></i>飢餓<b></b></div><div id="stat3" style="--bar:#95b7ff"><i></i>理智<b></b></div></div></aside>
+ <div id="marker"><div><svg><use href="#parcel"/></svg></div><b id="meters"></b></div>
+ <div id="radar"><canvas id="mini" width="460" height="460"></canvas><div><svg><use href="#pin"/></svg><span id="zone">COLABA</span></div></div>
+ <button id="chai" hidden>T　買奶茶　₹15</button><button id="race" hidden><kbd>B</kbd> 嘟嘟車突圍</button><button id="action"></button>
+ <div id="right"><div id="speed"></div><div id="keys"></div></div>
+ <div id="toast"></div>
+</div>
+<div id="overlay" hidden>
+ <section>
+  <div class="logo">印度<em>旅行模擬器</em><i></i></div>
+  <div id="pauseMenu">
+   <div class="heading">遊戲暫停</div>
+   <div id="book"></div><div id="help">
+    <p><kbd>W A S D</kbd> 行路或揸車</p><p><kbd>F</kbd> 上車／落車</p>
+    <p><kbd>Shift</kbd> 跑步／加速</p><p><kbd>Space</kbd> 跳躍／手掣</p>
+    <p><kbd>拖曳 / Q E</kbd> 轉視角</p><p><kbd>H</kbd> 響號</p>
+    <p><kbd>M</kbd> 城市地圖</p><p><kbd>V</kbd> 音效開關</p>
+    <p><kbd>P</kbd> 隱藏或顯示介面</p><p><kbd>滑鼠滾輪</kbd> 步行鏡頭遠近</p><p><kbd>C</kbd> 慢行／小跑</p><p><kbd>N</kbd> 日景／夜景</p>
+   </div>
+   <button id="challenge">B　嘟嘟車突圍　›</button><br>
+   <button id="continue">繼續遊戲</button>
+   <button id="showMap">睇地圖</button><button id="respawn">返回起點</button>
+  </div>
+  <div id="mapMenu" hidden>
+   <canvas id="map" width="720" height="720"></canvas>
+   <p><em>◆ 任務目標</em>　　 ▲ 你嘅位置　　 <span style="color:#6aebff">● 可用車輛</span>　○ 未探索</p>
+   <div class="jump">快速前往<br><button id="west">海旁豪宅區</button><button id="center">科拉巴市集</button><button id="east">達拉維巷仔</button></div><button id="closeMap">繼續遊戲</button>
+  </div>
+ </section>
+</div>
+<div id="loading"><div class="logo">印度<em>旅行模擬器</em><i></i></div><p id="status">載入印度旅行模擬器…</p></div>
+<script type="application/octet-stream" id="traffic-data">__TRAFFIC__</script>
+<script>/*app*/</script>
+</body></html>
