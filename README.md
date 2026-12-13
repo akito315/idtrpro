@@ -2,6 +2,20 @@
 
 今版係免費單機原型，用原創 3D 場景同遊戲程式，整合咗「嘟嘟車突圍」。程式可以離線玩，唔使帳號。設計文件同 UE5 原始碼屬開發參考。
 
+## 快速下載
+
+**[開啟 0.5 下載頁](https://github.com/akito315/idtrpro/releases/tag/v0.5.0)**　下載之後可以離線玩，唔使另外安裝遊戲引擎。
+
+| 你想做咩 | 喺 Assets 揀邊一份 |
+| --- | --- |
+| Windows 11 直接玩 | [Windows x64 遊戲包](https://github.com/akito315/idtrpro/releases/download/v0.5.0/India-Travel-Simulator-Windows-x64.zip)　全部解壓縮，開 `India Travel Simulator.exe` |
+| 免安裝，喺 Edge 或 Chrome 玩 | [離線 HTML](https://github.com/akito315/idtrpro/releases/download/v0.5.0/India-Travel-Simulator.html)　下載後雙擊檔案 |
+| 改遊戲或模型 | [原始碼及 Blender 模型](https://github.com/akito315/idtrpro/releases/download/v0.5.0/India-Travel-Simulator-Source.zip) |
+| 閱讀設計 | [核心企劃書](Docs/Design.pdf) |
+| 試用 Unreal 技術框架 | [UE5 C++ 框架及指南](https://github.com/akito315/idtrpro/releases/download/v0.5.0/India-Travel-Simulator-UE5.zip) |
+
+![印度旅行模擬器遊戲畫面](Game/dist/City.png)
+
 ## 玩遊戲
 
 - Windows 10 / 11 x64 可用另附嘅 India-Travel-Simulator-Windows-x64.zip。將整個資料夾解壓，再打開 India Travel Simulator.exe。唔好單獨抽出 EXE。呢個測試包未做獨立發行商簽署，系統可能會顯示來源提示。
