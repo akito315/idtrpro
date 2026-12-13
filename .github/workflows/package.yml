@@ -1,0 +1,36 @@
+name: Package India Travel Simulator 0.5
+on:
+  push:
+    branches: [build/v0.5.0]
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'akito315/idtrpro'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download the pinned Windows runtime and build verified archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/runtime.zip" https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip
+          python3 .github/release/package.py "$RUNNER_TEMP/runtime.zip" "$RUNNER_TEMP/packages"
+      - name: Attach the verified build to the existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          draft=$(gh api repos/akito315/idtrpro/releases/480873615 --jq '[.draft,.tag_name,.target_commitish] | @tsv')
+          test "$draft" = "$(printf 'true\tv0.5.0\tff486dcccbe83229c0f89a2c4b1f57aa3ead533a')"
+          for file in "$RUNNER_TEMP/packages/"*; do
+            name=$(basename "$file")
+            if ! gh api repos/akito315/idtrpro/releases/480873615 --jq '.assets[] | select(.state=="uploaded") | .name' | grep -Fxq "$name"; then
+              gh release upload v0.5.0 "$file" --repo akito315/idtrpro
+            fi
+          done
