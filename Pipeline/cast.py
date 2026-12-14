@@ -129,6 +129,11 @@ def dress(x,y,z,t,c):
   d=.91 if id in (2,3,13) else (.54 if id==1 else .37)
   v=waist-y*(hem-waist)/d
  else:v=waist-y*(waist-collar)/.5
+ if role==3:
+  v=586-min(y,.06)*341 if key_part=='hem' else 374-max(0,y)*276
+  u=399-x*319
+ if role in [2,22,6]:u=cx-x*245
+ if role==6:u=1160-x*122
  color=sample_color('Wardrobe',u,v,1536)
  blend=.86*min(1,max(0,-cos(t))*2.7)
  if min(color)<.82 and not (role==3 and y>.35):c=c*(1-blend)+color*blend
@@ -274,6 +279,7 @@ def model():
  if id==7:
   for s in [-1,1]:oval(b,'141923',.038*s,.154,-.11,.039,.024,.008)
  b='chest'
+ key_part='chest'
  if hero:include('bag',6,[.86,.83,.82])
  if hero:
   # One continuous surface from hem up into the shoulders and stand collar.
@@ -320,10 +326,11 @@ def model():
   ring(b,edge,[(-.69,.107,.048,-.24,.124),(-.639,.105,.046,-.235,.124)],22,.008)
  if sari or (id in [1,5,6,8,11] and role!=26):
   pivot('hem','body',0,1.,0)
+  key_part='hem'
   length=.91 if sari else (.54 if id==1 or role==25 else .37)
   r=.167 if sari else .175
   drape=pants if sari else shirt
-  ring('hem',drape,[(y,r+.06*(-y),.139-.071*y) for y in np.linspace(-length,.06,91)],110,.01 if sari else .005,stitched)
+  ring('hem',drape,[(y,r+.065*(-y)+.013*cos(7*y),.139-.071*y) for y in np.linspace(-length,.06,91)],110,.01 if sari else .005,stitched)
   if sari or id==1:ring('hem',edge,[(-length,r+.05*length,.166+.068*length),(-length+.045,r+.048*length,.159+.068*length)],46,.009)
  if role==25:
   for s in [-1,1]:
@@ -367,8 +374,7 @@ def model():
    ring(wrist,'826544',[(-.18,.041,.038,0,-.058),(-.113,.079,.076,0,-.058),(-.107,.078,.077,0,-.058)],24)
   if role==22 and i==1:
    ring(wrist,'a08668',[(-.375,.075,.073),(-.32,.109,.108),(-.28,.103,.09),(-.14,.033,.03),(-.085,.02,.03)],28,.009)
-  oval(wrist,skin,0,-.049,0,.029,.063,.039)
-  for j in range(4):oval(wrist,skin,0,-.107,.017*j-.025,.01,.04,.011,6)
+  include(wrist,13+6*i,dye(skin)/dye('b47a59'))
   ring(leg,pants,[(-.453,.063,.07,.037*s),(-.323,.074,.077,.032*s),(-.168,.085,.088,.022*s),(-.057,.09,.102,.009*s),(.052,.074,.077)],14,.004)
   ring(knee,skin if id in (6,8) and role!=26 else pants,[(-.45,.034,.039,.026*s),(-.22,.052,.062,.015*s),(-.034,.053,.065),(.016,.051,.064)])
   if id not in [6,8] or role==26:

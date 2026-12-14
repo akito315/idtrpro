@@ -1,9 +1,9 @@
 extends RefCounted
 # Only model 0 is Alex. IDs index Blender's authored outfits.
 const LOCALS=[
- [24,"school",2.,-.56,"phone"],[25,"sion",3.55,-.83,"wave"],[26,"one",-2.,-.25,"phone"],
+ [24,"school",2.,-.56,"phone"],[25,"sion",3.55,-.83,"idle"],[26,"one",-2.,-.25,"phone"],
  [5,"kala",-.68,-4.,"spar"],[8,"kala",.68,-4.,"guard"],
- [10,"station",-3.,1.,"point"],[1,"bkc",2.,1.,"wave"],
+ [10,"station",-3.,1.,"point"],[1,"bkc",2.,1.,"idle"],
  [3,"bkc",3.1,1.25,"bow"],[11,"one",1.,2.,"phone"],
  [4,"mill",2.,1.,"stretch"],[6,"tea",-3.,1.,"crouch"],
  [13,"bazaar",3.,.5,"bow"],[12,"gate",3.,.5,"stretch"]]

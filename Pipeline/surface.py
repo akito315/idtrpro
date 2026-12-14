@@ -40,7 +40,7 @@ class Draper:
    mix=ease((-z+.022)*19)*.78
   elif role==0 and key.startswith(('leg','knee')):
    low=key.startswith('knee')
-   u=300-(x*(1 if key[-1]=='1' else -1)-.026)*448
+   u=np.clip(300-(x*(1 if key[-1]=='1' else -1)-.026)*448,271,329)
    v=(771 if low else 546)-y*(461 if low else 532)
    mix=.77*ease((v-572)*.08)*ease((966-v)*.08)
   elif role in [1,2,3,4,6,22] and key in ('chest','hem'):
@@ -48,6 +48,12 @@ class Draper:
    cx,waist,collar,hem={1:(159,497,198,722),2:(882,511,267,892),3:(399,474,235,908),4:(635,501,206,501),6:(1138,540,243,761),22:(1387,522,253,887)}[role]
    u=cx-x*(389 if key=='chest' else 429)
    v=waist-y*((waist-collar)/.5 if key=='chest' else (hem-waist)/(.91 if role in [2,3,22] else (.54 if role==1 else .37)))
+   if role==3:
+    # The portrait has folded hands. Sample separate unoccluded silk panels.
+    v=586-y*341 if key=='hem' else 374-np.maximum(y,0)*276
+    u=399-x*319
+   if role in [2,22]:u=cx-x*245
+   if role==6:u=1160-x*122
    mix=ease((-z-.045)*17)*.94
    if role in [2,3,22] and key=='chest':mix*=ease((.42-y)*18)
   elif key.startswith('wrist') or key=='neck':skin[:]=.72
