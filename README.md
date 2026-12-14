@@ -1,12 +1,20 @@
-# 印度旅行模擬器　0.7.0
+# 印度旅行模擬器　0.7.1
 
-[**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.7.0/India-Travel-Simulator-Windows-x64.zip)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.7.0)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
+[**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.7.1/India-Travel-Simulator-Windows-x64.zip)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.7.1)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
 
 將 ZIP 全部解壓，保留 `IndiaTravelSimulator.exe` 同 `IndiaTravelSimulator.pck` 喺同一個資料夾，雙擊 EXE。免費單機原型，遊玩毋須安裝引擎。使用 Godot 4.7.2 嘅 OpenGL 兼容渲染器。程式未作 Windows 數碼簽署。
 
 ![達拉維街道實機畫面](Docs/Godot/City.jpg)
 
 你係美國遊客 Alex，由達拉維出發，穿過米提河前往 BKC，再去 Sion 站搭夜車去瓦拉納西恒河河壇。遊戲將真實地名放入縮小嘅虛構地圖。河岸、污染、追捕、罰款同挑戰係遊戲設定。
+
+## 0.7.1 角色試玩版
+
+![BKC 宴會實機畫面](Docs/Godot/BKCguests.jpg)
+
+[同一鏡位嘅夜景](Docs/Godot/Reception.jpg)　·　[Dev 正面](Docs/Godot/Guest6.jpg)　·　[Dev 側面](Docs/Godot/Side6.jpg)　·　[Meera 正面](Docs/Godot/Guest7.jpg)　·　[Meera 側面](Docs/Godot/Side7.jpg)　·　[行走](Docs/Godot/SilkWalk.jpg)　·　[停步](Docs/Godot/SilkRest.jpg)　·　[Kala 對練](Docs/Godot/Kala.jpg)
+
+用 J → 設定 → TEST MODE → BKC 宴會睇 Dev 同 Meera。按 N 切換日夜。去 Kala 廣場睇雙人對練。上面嘅圖由 Godot 引擎用檢查鏡位擷取。
 
 ## 開始玩
 
@@ -28,7 +36,7 @@
 
 ## 角色同開發
 
-[Alex 實機近鏡](Docs/Godot/Alex.jpg)　·　[BKC 宴會 NPC](Docs/Godot/BKCguests.jpg)　·　[Sion 診站](Docs/Godot/Clinic.jpg)　·　[Blender 可編輯角色](Models/Travellers.blend)　·　[服裝參考圖](Models/Wardrobe.png)　·　[骨架預演 MP4](https://github.com/akito315/idtrpro/releases/download/v0.7.0/Motion-Study.mp4)
+[Alex 實機近鏡](Docs/Godot/Alex.jpg)　·　[BKC 宴會 NPC](Docs/Godot/BKCguests.jpg)　·　[Sion 診站](Docs/Godot/Clinic.jpg)　·　[Blender 可編輯角色](Models/Travellers.blend)　·　[服裝參考圖](Models/Wardrobe.png)　·　[骨架預演 MP4](https://github.com/akito315/idtrpro/releases/download/v0.7.1/Motion-Study.mp4)
 
 只有 Alex 由玩家控制。27 款 NPC 按地點同場合分配。白底服裝圖及雙角度預演用作美術參考。遊戲圖由 Godot 實際渲染，模型同動作仍屬開發中。
 
