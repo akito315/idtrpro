@@ -1,0 +1,40 @@
+name: Package India Travel Simulator 0.7
+on:
+  push:
+    branches: [build/v0.7.0]
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'akito315/idtrpro'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify game archive against locally tested package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/packages"
+          cat .github/release/win.part* >"$RUNNER_TEMP/packages/India-Travel-Simulator-Windows-x64.zip"
+          cp .github/release/{Motion-Study.mp4,SHA256SUMS.txt} "$RUNNER_TEMP/packages/"
+          cd "$RUNNER_TEMP/packages"
+          sha256sum -c SHA256SUMS.txt
+          unzip -tq India-Travel-Simulator-Windows-x64.zip
+      - name: Attach the verified build to the existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          draft=$(gh api repos/akito315/idtrpro/releases/481539225 --jq '[.draft,.tag_name,.target_commitish] | @tsv')
+          test "$draft" = "$(printf 'true\tv0.7.0\tabba0762e44e3ba6af4153e27915aa9ea9fff29b')"
+          for file in "$RUNNER_TEMP/packages/"*; do
+            name=$(basename "$file")
+            if ! gh api repos/akito315/idtrpro/releases/481539225 --jq '.assets[] | select(.state=="uploaded") | .name' | grep -Fxq "$name"; then
+              gh release upload v0.7.0 "$file" --repo akito315/idtrpro
+            fi
+          done
