@@ -218,11 +218,16 @@ func _draw():
  if st.plates:
   rect(w-259,89,229,37)
   word(w-245,114,"追捕  %.0f 秒　Y  交款"%maxf(0.,st.heat),17,RED)
- var hint="J　行程　　M　地圖　　右鍵拖動　轉鏡"
+ var hint="J　行程　　M　地圖　　K　截車　　L　季候雨"
  var near=g.near_activity()
  if g.doctor_near():hint="E　Sion 診站　₹350"
  elif near>=0:hint="E　"+g.title(near)
  elif not g.east and not st.driver and st.close_car():hint="F　上車　　 J　行程　　 M　地圖"
+ if st.ride:hint="K　落車 / 取消截車"
+ elif g.craft:hint="W / S　加減速　　A / D　轉向　　F　落水"
+ elif not st.driver and g.near_boat():hint="F　上船"
+ elif g.afloat:hint="自由游泳　Shift 加速" if g.dizzy<.22 else "污染水域　盡快上岸"
+ elif st.driver:hint="F　落車　　C　車內鏡頭　　U　改裝　　空白鍵　響號"
  if g.msg>0:hint=g.message
  rect(w*.5-307,h-84,614,50)
  center(w*.5,h-51,hint,19)

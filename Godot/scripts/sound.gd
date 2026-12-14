@@ -7,7 +7,7 @@ var mute=false
 var parent
 func _init(g):
  parent=g
- for k in ["dance","monsoon","gully","alert","horn","crash","beep","step","chime","engine","clap"]:
+ for k in ["dance","monsoon","gully","alert","horn","crash","beep","step","chime","engine","clap","wash","rainfall","clatter"]:
   var s=load("res://art/"+k+".wav")
   if k in ["dance","monsoon","gully","engine"]:
    s.loop_mode=AudioStreamWAV.LOOP_FORWARD

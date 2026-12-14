@@ -1,4 +1,5 @@
 extends RefCounted
+const Fleet=preload("fleet.gd")
 const Motion=preload("motion.gd")
 const NAMES=["train","food","swim","jet","dance","rush"]
 const DISHES=["香脆水球","炸薯餃","青醬薄餅","香辣薯堡","奶油咖哩","鷹嘴豆餅","香料燴飯","玫瑰奶球"]
@@ -53,10 +54,12 @@ func start(id):
  if mode!=4:
   for lamp in g.lamps:lamp.visible=false
  hero=add("man0") if mode!=5 else add("auto")
+ if mode==5:Fleet.occupant(g.a,hero,0,0)
+ for ripple in g.wake:ripple.visible=false
  match mode:
   0:
-   add("coach")
-   add("coachGlass")
+   scene=add("coach")
+   Fleet.occupant(g.a,scene,7,10)
    for i in 7:pieces.append(add("tracks"+str(i)))
    d.x=-1.
    for i in 23:
@@ -86,16 +89,15 @@ func start(id):
    for i in 8:pieces.append(add("ghat"+str(i)))
    add("palace")
    var water=MeshInstance3D.new()
-   var plane=PlaneMesh.new()
-   plane.size=Vector2(144,265)
-   water.mesh=plane
+   water.mesh=g.a.unit("surface")
+   water.scale=Vector3(144,1,265)
    water.position.z=-78.
    water.material_override=g.a.mat("ganges" if mode==2 else "water")
    root.add_child(water)
    if mode==2:rival=add("man3")
    if mode==3:
     scene=add("jet")
-    Motion.pose(hero,0.,0.,"seat")
+    Fleet.sit(hero,5,0.)
    for i in (16 if mode==2 else 10):
     var ob=Node3D.new()
     root.add_child(ob)
@@ -113,11 +115,7 @@ func start(id):
      x=-1.8 if x>0 else 2.
      g.a.box(ob,Vector3(0,.38,0),Vector3(.47,.82,.47),"228ff5",.77)
     else:
-     var f=CylinderMesh.new()
-     f.top_radius=1.65
-     f.bottom_radius=1.65
-     f.height=.056
-     g.a.shape(ob,f,Vector3.ZERO,"b22b25")
+     g.a.shape(ob,g.a.unit("pole"),Vector3.ZERO,"b22b25").scale=Vector3(1.65,.056,1.65)
     objects.append({"ob":ob,"z":z,"x":x,"water":water_drop,"done":false})
   4:
    g.city.visible=true
@@ -166,6 +164,7 @@ func start(id):
    for i in 10:
     var k=["cow","man2","bike","truck","man4","bike","truck","cow","man20","bike"][i]
     var item={"ob":add(k),"kind":k,"z":0.,"x":0.,"v":0.,"duck":0.,"pass":false}
+    if k in ["bike","truck"]:Fleet.occupant(g.a,item.ob,3 if k=="bike" else 2)
     objects.append(item)
     spawn(item,18+i*15)
  tick(0.)
@@ -197,7 +196,7 @@ func leave():
  g.p=world_p
  g.city.visible=not g.east
  g.river.visible=g.east
- g.player.visible=not g.street.driver or g.street.driver.i>=3
+ g.player.visible=true
  g.music.motor(g.street.driver!=null)
  g.change_time(previous)
  g.update_city()
@@ -295,12 +294,15 @@ func press(k):
    if k==KEY_SPACE:
     var ok=absf(d.bar-.5)<.153
     g.pay(25+d.n*4)
-    d.load+=12 if ok else 36
+    var spice=[8,14,7,20,13,11,17,9][d.n]
+    d.load+=spice if ok else 24+spice
+    g.vitals[2]=maxf(0.,g.vitals[2]-spice*.52)
+    if not ok:g.vitals[0]=maxf(1.,g.vitals[0]-3.)
     d.life=minf(100,d.life+(6 if ok else -22))
     d.n+=1
     d.delay=.71
     d.score+=125 if ok else 25
-    flash("好味道！" if ok else "太急　腸胃 +36")
+    flash("好味道！" if ok else "太急　腸胃 +%d"%(24+spice))
     if d.load>=100 or d.life<=0:finish(false,"腸胃超出負荷")
     elif d.n==8:finish(true,"八款小食完成")
   2:
@@ -334,7 +336,9 @@ func tick(dt):
  var axis=g.input_axis()
  match mode:
   0:
-   d.v=13.+d.dist*.013
+   if int(d.time*2.7)!=int((d.time-dt)*2.7):g.music.fx("clatter")
+   d.v=13.+d.dist*.013+1.75*sin(d.time*.71)
+   if d.stamina<=0:finish(false,"耐力耗盡　上車頂回氣")
    d.dist+=dt*d.v
    d.x=move_toward(d.x,d.lane,dt*4.1)
    d.jump=maxf(0,d.jump-dt)
@@ -391,17 +395,29 @@ func tick(dt):
      flash("暈眩　方向倒轉")
    hero.position=Vector3(d.x,.047+.05*sin(d.time*5),0)
    if swim:
+    if int(d.time*1.5)!=int((d.time-dt)*1.5):g.music.fx("wash")
     Motion.pose(hero,d.time,1.,"swim",d.dist*.42)
     rival.position=Vector3(5.,.066,clampf(d.dist-d.time*2.62,-18.,6.))
     Motion.pose(rival,d.time,1.,"swim",d.time*1.03)
    else:
     scene.position=hero.position
-    hero.position.y+=.12
     scene.rotation.z=-axis.x*.15
+    scene.rotation.x=.035*sin(d.time*5.4)
+    hero.position=scene.to_global(Fleet.anchor(hero,5))
+    hero.rotation=scene.rotation
+    Fleet.sit(hero,5,d.time,axis.x*.38)
+    for j in g.wake.size():
+     var u=fposmod(d.time*2.+j*.25,1.)
+     var r=g.wake[j]
+     r.visible=d.v>1.
+     r.position=Vector3(d.x,.04,1.+u*3.8)
+     r.scale=Vector3(1.+u,.09,1.+u)
+     r.material_override.albedo_color=Color(.91,.94,.93,.71*(1.-u))
    g.cam.look_at_from_position(Vector3(d.x*.85,3.6,5.3),Vector3(d.x,.34,-4.6))
    if d.life<=0 or d.stamina<=0:finish(false,"脫水退賽")
    if d.time>(65 if swim else 40):finish(false,"超時")
-   if d.dist>=(100 if swim else 320):finish(swim or d.n>=8,"衝線　%.1f 秒"%d.time)
+   if swim and d.dist>=100:finish(true,("第 1 名" if d.time<=100./2.62 else "第 2 名")+"　%.1f 秒"%d.time)
+   elif not swim and d.dist>=320:finish(d.n>=8,"衝線　%.1f 秒"%d.time)
   4:
    var transport=g.music.radio
    var t=transport.get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency()
@@ -435,6 +451,7 @@ func tick(dt):
      o.x=clampf(o.x,-6.45,6.45)
      o.dx*=-1
     o.ob.position=Vector3(o.x,0,-o.z)
+    if o.kind in ["bike","truck"]:Fleet.wheels(o.ob,3 if o.kind=="bike" else 2,d.time*o.v*3.,o.dx*.064)
     if o.kind.begins_with("man"):
      Motion.pose(o.ob,d.time,1.,"walk",d.time*6)
      o.ob.rotation.y=-sign(o.dx)*PI*.5
@@ -461,6 +478,7 @@ func tick(dt):
      waves[i].position=Vector3(d.x,1.24,-2.-s*13.)
      waves[i].scale=Vector3.ONE*(.67+s*2.8)
      waves[i].rotation.x=1.51
+   Fleet.wheels(hero,0,d.dist/.249,axis.x*.31)
    hero.position.x=d.x
    hero.rotation.z=-axis.x*.11
    g.cam.look_at_from_position(Vector3(d.x*.84,4.2,6.3),Vector3(d.x,.65,-6))

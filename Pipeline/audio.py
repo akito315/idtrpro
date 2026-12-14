@@ -38,3 +38,18 @@ init(1)
 t=np.arange(sr)/sr
 buf=sum(.2/i*np.sin(np.pi*2*43*i*t) for i in range(1,8))+.023*rng.normal(size=sr)
 save("engine")
+
+# Filtered water noise, rail joints and a looping field of rain.
+init(.62)
+t=np.arange(len(buf))/sr
+buf[:]=np.convolve(rng.normal(0,.53,len(buf)),np.ones(6)/6,'same')*np.sin(t*np.pi/.62)**2*np.exp(-2*t)
+save('wash')
+init(.37)
+for at in [.013,.114]:
+ strike(at,99,.35,.07,37,.59)
+ strike(at,1148,.08,.031,-240,.38)
+save('clatter')
+init(6.)
+buf[:]=np.convolve(rng.normal(0,.34,len(buf)),np.ones(5)/5,'same')
+for i in range(895):strike(rng.random()*5.94,1700+rng.random()*600,.035,.008,70,.21)
+save('rainfall')

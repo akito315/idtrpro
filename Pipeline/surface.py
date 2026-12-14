@@ -35,6 +35,7 @@ class Draper:
    v=sx*(cy+(.157-y)*dist/.033*1.15)
    skin=ease((.219-y)*86)*ease((y-.041)*68)*ease((-z-.023)*46)*(tags=='face')
    mix=skin*ease((.071-abs(x))*66)*.99
+   if role!=0:mix*=.34 if role in (1,2,3,4,6,22,23,24,25,26,27) else 0.
    skin=np.where((tags=='hair')|(tags=='lock'),-1.,skin)
    skin[tags=='eye']=2.
    skin[(tags=='lower')|(tags=='upper')]=.87

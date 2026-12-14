@@ -2,7 +2,7 @@
 config_version=5
 [application]
 config/name="India Travel Simulator • Mithi"
-config/version="0.7.1"
+config/version="0.8.0"
 run/main_scene="res://Mumbai.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://art/icon.png"

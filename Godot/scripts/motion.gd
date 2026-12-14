@@ -35,9 +35,10 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
  var sample=fposmod(u,1.)*47.
  var j=int(sample)
  var part=sample-j
- var first=clips[style][j]
- var second=clips[style][j+1]
- var base=clips[low][j] if low!="" else null
+ var take=clips.get(style+"_"+str(id),clips[style])
+ var first=take[j]
+ var second=take[j+1]
+ var base=clips.get(low+"_"+str(id),clips[low])[j] if low!="" else null
  var bob=lerpf(first[0],second[0],part)
  b.body.position.y=lerpf(base[0],bob,blend) if base!=null else bob
  for i in joints.size():
@@ -123,3 +124,4 @@ static func performance(person,b,id,style,t):
  if style=="fall":blink=maxf(blink,.84)
  b.fabric.set_shader_parameter("expression",Vector4(blink,smile,brow,clock))
  b.fabric.set_shader_parameter("lag",b.hang)
+ b.fabric.set_shader_parameter("knee_plane",Vector2(sin(b.leg0.rotation.x),sin(b.leg1.rotation.x))*.407)

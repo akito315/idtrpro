@@ -13,6 +13,8 @@ var ganga=PackedByteArray()
 var fog=PackedByteArray()
 var open_count=0
 var grid={}
+var channels={}
+var decks={}
 var plan
 var ids=[]
 var paths=AStar2D.new()
@@ -39,7 +41,13 @@ func _init(info,testing):
   paths.add_point(ids.size(),point(key))
   ids.append(key)
   net[key]=[]
+ for path in plan.rivers:
+  for j in range(1,path.size()):
+   var l=path[j-1]
+   var r=path[j]
+   water_segment(channels,Vector2(l[0],l[1]),Vector2(r[0],r[1]),l[2],r[2])
  for e in plan.roads:
+  water_segment(decks,Vector2(e.x,e.z),Vector2(e.u,e.v),e.width*.5+.2,e.width*.5+.2)
   paths.connect_points(ids.find(e.a),ids.find(e.b))
   net[e.a].append(e.b)
   net[e.b].append(e.a)
@@ -152,3 +160,29 @@ func completed(i):
  if i<5:return (data.events&(1<<i))!=0
  if i<10:return (data.stories&(1<<(i-6)))!=0
  return (data.jobs&(1<<(i-10)))!=0
+
+func water_segment(table,a,b,r1,r2):
+ var reach=Vector2.ONE*(maxf(r1,r2)+.8)
+ var lo=cell(a.min(b)-reach)
+ var hi=cell(a.max(b)+reach)
+ for x in range(lo.x,hi.x+1):
+  for z in range(lo.y,hi.y+1):
+   var k=Vector2i(x,z)
+   if not table.has(k):table[k]=[]
+   table[k].append([a,b-a,1./maxf((b-a).length_squared(),.01),r1,r2])
+
+func clearance(p,segments):
+ var best=-INF
+ for edge in segments:
+  var delta=p-edge[0]
+  var u=clampf(delta.dot(edge[1])*edge[2],0.,1.)
+  best=maxf(best,lerpf(edge[3],edge[4],u)-(delta-edge[1]*u).length())
+ return best
+
+func depth(p):
+ var k=cell(p)
+ if not channels.has(k):return -INF
+ var dist=clearance(p,channels[k])
+ if dist>-.4 and decks.has(k) and clearance(p,decks[k])>0:return -1.
+ return dist
+

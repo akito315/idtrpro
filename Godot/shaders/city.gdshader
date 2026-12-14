@@ -8,6 +8,9 @@ uniform sampler2D flake : source_color,filter_linear_mipmap,repeat_enable;
 uniform int family;
 uniform vec4 expression;
 uniform vec3 lag;
+uniform vec2 knee_plane;
+uniform float wetness=0.;
+uniform float rain=0.;
 uniform float metres=3.0;
 uniform float dusk;
 uniform bool terrain=false;
@@ -28,6 +31,10 @@ void vertex(){
   float wind=sin(expression.w*2.37+VERTEX.y*8.+VERTEX.x*12.);
   VERTEX.xz+=weight*(lag.xz+vec2(.015,.009)*wind);
   VERTEX.y+=weight*(abs(lag.x)*.22+abs(lag.z)*.26+.005*wind);
+  // Keep the front folds outside each bent knee in skinned object space.
+  float knee=mix(knee_plane.x,knee_plane.y,smoothstep(-.04,.04,VERTEX.x));
+  float fold=weight*(1.-smoothstep(.10,.38,abs(VERTEX.y-.51)))*(1.-smoothstep(-.04,.0,VERTEX.z));
+  VERTEX.z-=fold*max(0.,knee+VERTEX.z+.045)*.87;
   VERTEX.xz+=strand*(lag.xz*.04+.0028*vec2(wind,cos(expression.w*2.14)));
  }
  vec3 pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
@@ -114,7 +121,7 @@ void fragment(){
   }else if(family==4 || family==5){
    // Aggregate, damp patches and a low angle sky reflection.
    float t=texture(wear,P.xz*.051).b;
-   float wet=family==4?smoothstep(.501,.662,t*.69+weather.g*.204+maps.g*.107+.051*dusk):.0;
+   float wet=family==4?smoothstep(.501,.662,t*.69+weather.g*.204+maps.g*.107+.051*dusk+.184*rain):.0;
    col=mix(col*variation,look,family==4?.53:.41)*(.935-.32*wet);
    if(family==4&&max(tint.r,tint.g)>.62)col=mix(col,tint,.7);
    rough=mix(.81,.17,wet);
@@ -208,7 +215,12 @@ void fragment(){
   col*=mix(1.,.94,cornea);
   col*=.957+.071*pores+.036*micro;
   vec3 strands=texture(relief,fabric*vec2(8.,1.4)).xyz*2.-1.;
-  NORMAL=normalize(NORMAL+strands*.052*hair);
+  vec3 pore=texture(relief,fabric*26.).rgb*2.-1.;
+  NORMAL=normalize(NORMAL+strands*.082*hair+pore*.048*skin*(1.-cornea));
+  float wet_cloth=max(wetness,rain*.88);
+  rough=mix(rough,.28,wet_cloth*.74);
+  col*=1.-wet_cloth*mix(.27,.083,skin);
+  extra+=pow(facing_angle,12.)*vec3(.065,.052,.031)*skin;
   // Diffuse bounce off the pavement and the open sky on shadowed faces.
   float bounce=clamp(dot(n,normalize(vec3(.73,.54,.35))),0.,1.);
   extra+=col*(.018+.135*bounce)*(1.-.74*dusk);
@@ -240,6 +252,12 @@ void fragment(){
  if(family==19){col*=.74;rough=.47;}
  if(family==17){col*=.47+texture(pigment,st).rgb*.93;rough=.54;}
  if(family!=20 && family!=15 && family!=13 && family!=7 && family!=8 && tint.r>.89 && tint.g>.603)extra+=vec3(1.32,.82,.337)*dusk;
+ if(family<=6 || family==11 || family==12){
+  float sheen=rain*(.23+.52*max(0.,n.y));
+  rough=mix(rough,.109,sheen);
+  col*=1.-sheen*.27;
+  extra+=vec3(.13,.154,.18)*sheen*pow(1.-max(.0,dot(NORMAL,VIEW)),2.);
+ }
  ALBEDO=col;
  ROUGHNESS=rough;
  EMISSION=extra;

@@ -87,33 +87,30 @@ func garlands():
      bulb(Vector3((u*2.-1.)*w,6.21-.54*absf(sin(u*PI*2)),0),rng.randf_range(.047,.066),"df751e" if i%3 else "efbb4c")
 func build(game):
  rng.seed=842
+ var address=0
  for lot in game.a.plan.lots:
   if lot.kind==3:continue
   var rot=Basis(Vector3.UP,lot.a)
   var front=Vector2(lot.x+lot.s*lot.d,lot.z+lot.c*lot.d)
   frame=Transform3D(rot,game.a.at(front))
+  address+=1
   if lot.kind==2:
-   if rng.randf()<.67:portico(lot)
+   var arcade=game.a.make(game.city,"arcade"+str((address+int(absf(lot.x)*13))%8))
+   arcade.transform=frame
+   arcade.scale=Vector3(lot.w*.181,1.,1.)
+   for piece in arcade.get_children():piece.visibility_range_end=141.
   else:
+   if lot.kind==1 and lot.w>2.3 and address%4!=0:
+    var veranda=game.a.make(game.city,"chawl"+str(address%3))
+    veranda.transform=frame
+    veranda.scale=Vector3(minf(1.67,lot.w*.39),1.,1.)
+    for piece in veranda.get_children():piece.visibility_range_end=74.
    if rng.randf()<.79:utility(lot)
    if rng.randf()<.62:clothes(lot)
  for where in [Vector2(-20,-71),Vector2(-24,-82),Vector2(-28,-92)]:
   frame=Transform3D(Basis(Vector3.UP,.359),game.a.at(where))
   garlands()
- var shapes=[BoxMesh.new(),CylinderMesh.new(),SphereMesh.new(),PlaneMesh.new()]
- shapes[1].height=1.
- shapes[1].top_radius=1.
- shapes[1].bottom_radius=1.
- shapes[1].radial_segments=8
- shapes[2].radius=1.
- shapes[2].height=2.
- shapes[2].rings=4
- shapes[2].radial_segments=8
- shapes[3].orientation=PlaneMesh.FACE_Z
- shapes[3].size=Vector2.ONE
- shapes[3].center_offset=Vector3(0,-.5,0)
- shapes[3].subdivide_width=17
- shapes[3].subdivide_depth=9
+ var shapes=[game.a.unit("unit"),game.a.unit("pole"),game.a.unit("orb"),game.a.unit("cloth")]
  var decor=Node3D.new()
  decor.name="StreetDetails"
  game.city.add_child(decor)

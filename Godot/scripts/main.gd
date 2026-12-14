@@ -70,6 +70,10 @@ func change_time(to_night):
  env.fog_sun_scatter=.004 if not night else .03
  sun.light_color=Color("9cbcff") if night else Color("ffdfa9")
  sun.light_energy=.45 if night else .81
+ if raining:
+  env.fog_density+=.006
+  sun.light_energy*=.56
+  env.fog_light_color=Color("616875" if night else "bbbcb6")
  place_lights()
 
 func place_lights():
@@ -80,6 +84,7 @@ func place_lights():
  for i in lamps.size():
   lamps[i].position=a.at(Vector2(pool[i][0],pool[i][2]),pool[i][1]-.53)
 
+const Fleet=preload("fleet.gd")
 const Motion=preload("motion.gd")
 const Wardrobe=preload("wardrobe.gd")
 const Atlas=preload("atlas.gd")
@@ -117,6 +122,9 @@ var hidden=false
 var aerial=false
 var objective=-1
 var job=-1
+var itinerary=[]
+var fare
+var takeout=false
 var stage=0
 var timer=0.
 var soup=100.
@@ -133,6 +141,7 @@ var reel_marker=[]
 var river_stamps=[Vector2(-5,47),Vector2(-7,-77),Vector2(17,1)]
 var last_night=false
 var gesture=""
+var knocked=0.
 var length=0.
 func forward(a0):return Vector2(-sin(a0),-cos(a0))
 func angle(v):return atan2(-v.x,-v.y)
@@ -156,6 +165,7 @@ func _ready():
  cam.near=.084
  cam.far=520
  lighting()
+ rain_setup()
  a.make(city,"city")
  preload("streetscape.gd").new().build(self)
  for c in a.plan.carts:
@@ -166,6 +176,18 @@ func _ready():
  player=a.make(self,"man0")
  player.position=a.at(p)
  street=preload("street.gd").new(self)
+ for j in 4:
+  var r=a.ring(self,Vector3.ZERO,1.,"d6ded2")
+  r.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+  r.material_override.emission_enabled=false
+  r.visible=false
+  wake.append(r)
+ for path in a.plan.rivers:
+  for j in range(1,path.size()):
+   var l=path[j-1]
+   var b=path[j]
+   var at=Vector2(l[0],l[1]).lerp(Vector2(b[0],b[1]),.53)
+   if atlas.depth(at)>2. and absf(at.x)<175 and absf(at.y)<145:launch("jet" if j%2 else "boat",city,at)
  for k in a.plan.films:
   var r=a.ring(city,a.at(atlas.point(k),.82),.225,"ffe49a")
   r.rotation.x=PI*.5
@@ -193,25 +215,30 @@ func drop_files(paths):
   note("舊版進度已合併" if atlas.legacy(paths[0]) else "未能識別舊版進度檔")
 
 func river_visit():
+ street.stop_ride()
  if street.plates>0:
   note("通緝期間未能搭車")
   return
  if job>=0:end_task(false,"離開任務")
  if street.driver:
   street.speed=0.
-  street.leave()
+  street.leave(true)
   if street.driver:return
+ afloat=false
+ craft=null
  east=not east
  a.east=east
  city.visible=not east
  river.visible=east
  p=GHAT if east else STATION
+ shore=p
  if east and river.get_child_count()==0:
   a.make(river,"riverfront")
-  var plane=PlaneMesh.new()
-  plane.size=Vector2(185,460)
+  for z in [-71.,-45.,-9.,11.,31.,56.,69.,81.]:
+   launch("jet" if z in [-45.,11.,69.] else "boat",river,Vector2(2.24,z))
   var surface=MeshInstance3D.new()
-  surface.mesh=plane
+  surface.mesh=a.unit("surface")
+  surface.scale=Vector3(185,1,460)
   surface.material_override=a.mat("ganges")
   surface.position.x=72
   river.add_child(surface)
@@ -245,7 +272,7 @@ func pay(v):
  atlas.save()
 
 func target():
- if job>=0:return atlas.point(STEPS[job][stage])
+ if job>=0:return atlas.point(itinerary[stage])
  if objective==13:return GHAT if east else STATION
  if objective>=0:
   if east:return SWIM if objective==2 else GHAT
@@ -268,7 +295,14 @@ func title(i):
  return Atlas.GAMES[i] if i<6 else Atlas.TASKS[i-6]
 
 func doctor_near():
- return not east and job<0 and not street.driver and p.distance_to(atlas.point("sion")+Vector2(3.55,-.83))<3.2
+ if east or job>=0 or street.driver or not street:return false
+ var doctor=street.local_cast[1][0]
+ if not doctor.visible:return false
+ var loc=Vector2(doctor.position.x,doctor.position.z)
+ if p.distance_to(loc)>=3.2:return false
+ for h in street.people:
+  if h.ob==doctor:return not h.dead and h.down<=0 and h.run<=0
+ return false
 func checkpoint():
  if doctor_near():
   vitals[0]=100.
@@ -283,6 +317,7 @@ func checkpoint():
 
 func activate(id):
  toggle("")
+ street.stop_ride()
  if id==13:
   if east and p.distance_to(GHAT)<5 or not east and p.distance_to(STATION)<6:river_visit()
   else:
@@ -294,10 +329,17 @@ func activate(id):
  if id<6:
   trial.start(id)
   return
- if east:
-  note("返到孟買先可以開始呢段任務")
+ if east or craft or afloat:
+  note("返到孟買陸地先可以開始呢段任務")
   return
  job=id-6
+ itinerary=STEPS[job].duplicate()
+ if job==1 and randf()<.5:
+  itinerary[1]="mill"
+  itinerary[3]="art"
+ if job==5:itinerary[1]=["bkc","station","gate","film"].pick_random()
+ if job==6:itinerary.shuffle()
+ takeout=false
  stage=0
  beats=0
  soup=100.
@@ -307,6 +349,10 @@ func activate(id):
  note(Atlas.TASKS[job]+"　跟住地圖行")
 
 func end_task(won,why):
+ if is_instance_valid(fare):
+  if street.driver and street.driver.guest==fare:street.driver.guest=null
+  fare.queue_free()
+ fare=null
  if job>=0 and won:
   if job<4:data.stories|=1<<job
   else:data.jobs|=1<<(job-4)
@@ -329,6 +375,27 @@ func task(dt,old_speed):
   return
  if p.distance_to(target())>5.1:return
  if job==1:return
+ if job==5:
+  if not street.driver or street.driver.i!=1 or absf(street.speed)>1.:
+   if msg<=0:note("停低的士先可以接送客人")
+   return
+  if stage==0:
+   if street.driver.guest:return
+   fare=Fleet.occupant(a,street.driver.ob,1,[18,19,20,26].pick_random(),true)
+   street.driver.guest=fare
+   note("乘客上車　趕時間，請跟住導航")
+  elif not is_instance_valid(fare) or street.driver.guest!=fare:
+   end_task(false,"乘客仲喺原本架的士")
+   return
+  elif stage==2:
+   fare.reparent(city)
+   fare.position=a.at(p+forward(yaw+PI*.5)*1.78)
+   street.resident(fare,"wave")
+   street.driver.guest=null
+   fare=null
+ if job==0 and stage==1 and not takeout:
+  if msg<=0:note("揀送餐路線　Y 趕時間行捷徑　X 正常送餐")
+  return
  if job==2 and stage==2:
   trial.start(0)
   return
@@ -398,14 +465,23 @@ func update_city():
 func walk(dt,axis):
  var run=key(KEY_SHIFT) and not energy_lock and vitals[2]<96
  var move=(forward(view)*(-axis.y)+forward(view-PI*.5)*axis.x).limit_length(1.)
- var maxv=6.7 if run else 2.84
+ if street.exiting>0 or street.travel>0:return
+ if knocked>0 and not afloat:
+  knocked=maxf(0.,knocked-dt)
+  velocity=Vector2.ZERO
+  player.position=a.at(p)
+  Motion.pose(player,time,0.,"fall" if knocked>.9 else "recover",clampf((1.83-knocked)/.82 if knocked>.9 else 1.-knocked/.9,0.,.999))
+  return
+ if dizzy>0:move=move.rotated(dizzy*.26*sin(time*3.17))
+ var maxv=(3.7 if run else 1.93) if afloat else (6.7 if run else 2.84)
  if vitals[3]<16:maxv*=.68
- velocity=velocity.move_toward(move*maxv,dt*(19. if move!=Vector2.ZERO else 23.))
+ if key(KEY_CTRL) and not afloat:maxv*=.33
+ if not afloat:velocity=velocity.move_toward(move*maxv,dt*(19. if move!=Vector2.ZERO else 23.))
  var q=p+velocity*dt
  if east:
-  q.y=clampf(q.y,-87.,87.)
-  q.x=clampf(q.x,-13.2,20.42 if absf(q.y-2.)<7.2 else -.22)
-  if p.x>0 and absf(q.y-2.)>=7.2:q=p
+  var edge=87. if q.x<0 else 102.
+  q.y=clampf(q.y,-edge,edge)
+  q.x=clampf(q.x,-10.43,85.64)
   for i in range(0,16,3):
    var center=Vector2(-12.16,i*11-82.5)
    if q.distance_to(center)<1.95:q=center+center.direction_to(q)*1.95
@@ -414,6 +490,8 @@ func walk(dt,axis):
  vy-=19.1*dt
  jump=maxf(0.,jump+vy*dt)
  if jump==0:vy=0.
+ if swim(dt,run,move):return
+ dock_exit=maxf(0.,dock_exit-dt)
  var v=velocity.length()
  if v>.12:yaw=lerp_angle(yaw,angle(velocity),1.-exp(-dt*12.))
  var old=phase
@@ -423,7 +501,13 @@ func walk(dt,axis):
  player.position.x=p.x
  player.position.z=p.y
  player.rotation=Vector3(0,yaw,0)
- if length>0 and v<.3 and jump==0:
+ if key(KEY_CTRL) and jump==0:
+  Motion.pose(player,time,.0,"crouch")
+ elif key(KEY_Z) and jump==0:
+  Motion.pose(player,time,.0,"guard")
+ elif dock_exit>0:
+  Motion.pose(player,time,0.,"recover",1.-dock_exit/.54)
+ elif length>0 and v<.3 and jump==0:
   Motion.pose(player,time,0.,gesture,clampf(1.-length/2.,0,.999))
  else:
   length=0
@@ -434,15 +518,21 @@ func walk(dt,axis):
 
 func follow(dt):
  var v=street.driver!=null
- if manual<=0 and v:view=lerp_angle(view,yaw,1.-exp(-4.1*dt))
+ if manual<=0 and (v or street.travel>0 or craft):view=lerp_angle(view,yaw,1.-exp(-4.1*dt))
  if aerial:
   cam.look_at_from_position(a.at(p,97)+Vector3(0,0,46),a.at(p+Vector2(0,-13)))
   return
  var f=forward(view)
  var dir=Vector3(f.x,0,f.y)
  var base=a.at(p,1.54+minf(.49,jump*.55) if not v else 1.88)
+ if afloat or craft:
+  base=Vector3(p.x,(.49 if afloat else 1.22)+(0. if east else a.ground(p)),p.y)
+ if v and street.cabin:
+  var mount=street.driver.ob.to_global(Fleet.SEAT[street.driver.i]+Vector3(.0,.734,-.265))
+  cam.look_at_from_position(mount,mount+dir*4.-Vector3.UP*(pitch*3.))
+  return
  var s=Vector3(-f.y,0,f.x)*(.49 if not v else 0.)
- var dist=6.48 if v else 3.45
+ var dist=6.48 if v or craft else 3.45
  if not east:
   for i in range(2,14):
    var length=i*dist/13.
@@ -454,6 +544,7 @@ func follow(dt):
  var pos=base+s-look*dist+Vector3.UP*(.76 if v else 0.)
  pos.y=maxf(a.ground(Vector2(pos.x,pos.z))+.38,pos.y)
  cam.look_at_from_position(pos,base+s+look*4.7)
+ if dizzy>0:cam.rotate_object_local(Vector3.FORWARD,.041*dizzy*sin(time*2.))
 
 func toggle(name):
  panel="" if panel==name else name
@@ -498,19 +589,38 @@ func press(k):
     pay(65)
     vitals[2]=maxf(0,vitals[2]-16)
     note("外賣小食　−₹65")
+  KEY_7,KEY_8,KEY_9,KEY_0:
+   gesture=["cheer","stretch","point","dance"][k-KEY_7 if k!=KEY_0 else 3]
+   length=3.
+  KEY_C:
+   if street.driver:street.cabin=not street.cabin
+  KEY_K:street.hail()
   KEY_F:
-   if not east:
+   if knocked>0:return
+   if street.ride:street.hail()
+   elif not street.driver and (craft or near_boat()):embark()
+   elif not east and not afloat:
     if street.driver:street.leave()
     else:street.board(street.close_car())
   KEY_H:
    if street.driver:street.sound()
   KEY_U:street.mod_car()
   KEY_Y:
-   if job==2 and stage==3 and p.distance_to(target())<5.1:
+   if job==0 and stage==1 and p.distance_to(target())<5.1:
+    takeout=true
+    timer-=12.
+    soup-=5.
+    stage=3
+    note("跳過工場　咖哩灑咗少少，限時縮短 12 秒")
+   elif job==2 and stage==3 and p.distance_to(target())<5.1:
     end_task(true,"導演收到膠卷　"+("交易曝光" if data.deal else "誠信結局"))
    elif job!=3:street.settle()
   KEY_X:
-   if job==2 and stage==3 and p.distance_to(target())<5.1:
+   if job==0 and stage==1 and p.distance_to(target())<5.1:
+    takeout=true
+    timer+=8.
+    note("保溫袋裝好　加時 8 秒")
+   elif job==2 and stage==3 and p.distance_to(target())<5.1:
     data.deal=true
     end_task(true,"將膠卷交畀製片人　秘密結局")
   KEY_T:tea()
@@ -522,12 +632,13 @@ func press(k):
    music.mute=not music.mute
    AudioServer.set_bus_mute(0,music.mute)
   KEY_N:change_time(not night)
+  KEY_L:weather(not raining)
   KEY_G:aerial=not aerial
   KEY_B:activate(5)
   KEY_SPACE:
    if job==1:film_beat()
    elif street.driver:street.sound()
-   elif jump==0 and vitals[1]>8:
+   elif not street.ride and not craft and not afloat and jump==0 and vitals[1]>8:
     vy=6.5
     vitals[1]-=8
 
@@ -537,6 +648,7 @@ func _process(delta):
  if panel!="":return
  var dt=minf(delta,.12)
  time+=dt
+ if raining:storm.position=player.position+Vector3(0,7.,0)
  msg-=dt
  manual-=dt
  dancing-=dt
@@ -548,12 +660,30 @@ func _process(delta):
  var old_speed=street.speed
  var n=ceili(dt/.03)
  for _i in n:
-  if street.driver:street.drive(dt/n,axis)
+  if craft:sail(dt/n,axis)
+  elif street.driver:street.drive(dt/n,axis)
   else:walk(dt/n,axis)
   if not east:street.tick(dt/n)
  if east:
-  for i in visitors.size():Motion.pose(visitors[i],time+i,0.,["point","bow","serve","wave"][i%4] if sin(time*.55+i)>.55 else "idle")
- vitals[1]=minf(100,vitals[1]+(dt*10. if velocity.length()<3.1 or street.driver else 0.))
+  for i in visitors.size():
+   var v=visitors[i]
+   var active=sin(time*.55+i)>.21
+   var pilgrim=v.get_meta("cast")
+   if active:
+    var base=-81.+i*7.
+    var path=Vector2(-4.87+3.31*sin(time*.24+i),base+2.33*cos(time*.42+i))
+    var old=Vector2(v.position.x,v.position.z)
+    var q=old.move_toward(path,dt*(1.44 if pilgrim in [14,16] else .91))
+    v.rotation.y=lerp_angle(v.rotation.y,angle(q-old),dt*5.)
+    v.position=a.at(q)
+    Motion.pose(v,time+i,.91,"walk",time*5.1+i)
+   else:Motion.pose(v,time+i,0.,["point","bow","serve","wave","phone","stretch","idle"][i%7])
+ if not craft and not afloat:
+  for r in wake:r.visible=false
+ wet=move_toward(wet,1. if raining else 0.,dt*.053)
+ player.get_meta("rig").fabric.set_shader_parameter("wetness",wet)
+ dizzy=maxf(0.,dizzy-dt*.085)
+ if not afloat:vitals[1]=minf(100,vitals[1]+(dt*10. if velocity.length()<3.1 or street.driver else 0.))
  vitals[2]=minf(100,vitals[2]+dt*.139)
  vitals[3]=clampf(vitals[3]+dt*(-1.45 if street.plates>0 and not (street.driver and street.driver.i==1 and street.upgraded()) else .4),0.,100.)
  vitals[0]=minf(100,vitals[0]+dt*(-2. if vitals[2]>=99 else .128))
@@ -583,7 +713,7 @@ func test_mode():
  street.clear_heat()
  if street.driver:
   street.speed=0.
-  street.leave()
+  street.leave(true)
   if street.driver:
    note("請先喺空曠位置落車")
    return
@@ -614,6 +744,12 @@ func test_mode():
   note("已還原正式行程及地圖迷霧")
  reset_pose()
 func reset_pose():
+ street.stop_ride()
+ afloat=false
+ craft=null
+ shore=p
+ knocked=0.
+ dizzy=0.
  objective=-1
  velocity=Vector2.ZERO
  jump=0.
@@ -630,7 +766,7 @@ func warp(i):
  if job>=0:end_task(false,"結束測試行程")
  if street.driver:
   street.speed=0.
-  street.leave()
+  street.leave(true)
   if street.driver:return
  var to_ghat=i==Wardrobe.NODES.size()
  if east!=to_ghat:river_visit()
@@ -640,3 +776,184 @@ func warp(i):
  pitch=.098
  reset_pose()
  note("TEST MODE　"+Wardrobe.LABELS[i])
+
+# Free water traversal shares the same avatar and passport as the land controller.
+var afloat=false
+var craft
+var moorings=[]
+var shore=Vector2(-2.42,68.)
+var wet=0.
+var wake=[]
+var dizzy=0.
+var raining=false
+var ferry_speed=0.
+var dock_exit=0.
+func water_depth(q):
+ if east:
+  if q.x<0 or (absf(q.y-2.)<=7.22 and q.x<20.6):return -1.
+  return minf(q.x,86.-q.x)
+ return atlas.depth(q)
+
+func launch(kind,parent,at):
+ var boat=a.make(parent,kind)
+ boat.position=Vector3(at.x,0. if parent==river else a.ground(at)-.024,at.y)
+ moorings.append({"ob":boat,"p":at,"id":5 if kind=="jet" else 6,"east":parent==river})
+
+func near_boat():
+ for mooring in moorings:
+  if mooring.east==east and p.distance_to(mooring.p)<3.5:return mooring
+ return null
+
+func embark():
+ if craft:
+  var side=forward(yaw-PI*.5)
+  var q=p+side*1.37
+  if not east and atlas.solid(q):q=p-side*1.37
+  if not east and atlas.solid(q):return
+  p=q
+  craft=null
+  ferry_speed=0.
+  velocity=Vector2.ZERO
+  music.motor(false)
+  afloat=water_depth(p)>.35
+  return
+ var dock=near_boat()
+ if dock:
+  craft=dock
+  p=dock.p
+  yaw=dock.ob.rotation.y
+  velocity=Vector2.ZERO
+  jump=0.
+  vy=0.
+  afloat=false
+  music.motor(craft.id==5)
+  note("W 前進　S 減速　A / D 轉向　F 落水")
+
+func sail(dt,axis):
+ var jet=craft.id==5
+ var accel=5.1 if jet else 2.4
+ ferry_speed=move_toward(ferry_speed,-axis.y*(13. if jet else 4.6),dt*accel)
+ yaw-=axis.x*dt*(1.42 if jet else .91)
+ var q=p+forward(yaw)*ferry_speed*dt
+ if water_depth(q)>.77 and (not east or absf(q.y)<99.):
+  p=q
+ else:ferry_speed*=.54
+ craft.p=p
+ craft.ob.position=Vector3(p.x,(0. if east else a.ground(p)-.024)+.034*sin(time*3.76),p.y)
+ craft.ob.rotation=Vector3(.031*sin(time*2.),yaw,-axis.x*ferry_speed*.013)
+ player.position=craft.ob.to_global(Fleet.anchor(player,craft.id))
+ player.rotation=craft.ob.rotation
+ Fleet.sit(player,craft.id,time,axis.x*.33)
+ music.engine.pitch_scale=.72+absf(ferry_speed)*.061
+ ripples(ferry_speed)
+
+func ripples(speed):
+ for j in wake.size():
+  var r=wake[j]
+  var u=fposmod(time*1.16+j*.25,1.)
+  var v=p-forward(yaw)*u*minf(5.,absf(speed)*.69)
+  r.position=Vector3(v.x,.027+(0. if east else a.ground(v)-.024),v.y)
+  r.scale=Vector3(.26+1.13*u,.018,.19+.67*u)
+  r.visible=true
+  r.material_override.albedo_color=Color(.73,.81,.73,.48*(1.-u))
+
+func swim(dt,boost,move):
+ var depth=water_depth(p)
+ if jump>.04:return false
+ if depth<=0.:
+  if afloat:
+   dock_exit=.54
+   velocity*=.57
+   note("已上岸")
+  afloat=false
+  shore=p
+  return false
+ var sprint=boost and vitals[1]>16 and move.length()>.2
+ var tainted=east and (p.x<9. or sin(p.y*.32+p.x*.71)>.57)
+ var drifting=Vector2(.03,-.22) if east else Vector2(-.21,.072)
+ velocity=velocity.move_toward(move*(3.7 if sprint else 1.93)+drifting,dt*8.)
+ var level=0. if east else a.ground(p)*.96-.024
+ if depth<.53 and not afloat:
+  player.position=Vector3(p.x,level-.027,p.y)
+  Motion.pose(player,time,1.,"walk",time*6.)
+  return true
+ if not afloat:
+  music.fx("wash")
+  note("自由游泳　Shift 加速　F 上船　留意耐力")
+ afloat=true
+ wet=1.
+ var v=velocity.length()
+ if v>.34:yaw=lerp_angle(yaw,angle(velocity),1.-exp(-6.*dt))
+ var stroke=phase
+ phase+=dt*(.27+v*.29)*TAU
+ if int(stroke/TAU)!=int(phase/TAU):music.fx("wash")
+ player.position=Vector3(p.x,level+.032+.03*sin(phase*2.),p.y)
+ player.rotation=Vector3(0,yaw,0)
+ Motion.pose(player,time,1.,"swim",phase/TAU)
+ ripples(v)
+ vitals[1]-=dt*((7. if sprint else (1.52 if v>.34 else -.75))+(2.67 if tainted else 0.))
+ if tainted:
+  vitals[2]+=dt*.94
+  vitals[3]-=dt*1.47
+  dizzy=minf(1.,dizzy+dt*.16)
+  if dizzy>.75:vitals[0]-=dt*1.22
+ if vitals[1]<15 and msg<=0:note("耐力不足　立即靠岸")
+ if vitals[1]<=0 or vitals[0]<=0:
+  p=shore
+  afloat=false
+  velocity=Vector2.ZERO
+  vitals[1]=24.
+  vitals[0]=maxf(10.,vitals[0]-12.)
+  player.position=a.at(p)
+  pay(470)
+  note("救生員帶你返岸　−₹470")
+ return true
+
+
+var storm=CPUParticles3D.new()
+var rain_loop=AudioStreamPlayer.new()
+func rain_setup():
+ add_child(storm)
+ storm.emitting=false
+ storm.amount=2120
+ storm.lifetime=.76
+ storm.local_coords=false
+ storm.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+ storm.emission_box_extents=Vector3(10.,1.8,10.)
+ storm.direction=Vector3(-.16,-1.,.06)
+ storm.spread=4.
+ storm.initial_velocity_min=14.
+ storm.initial_velocity_max=17.
+ storm.mesh=a.unit("unit")
+ var m=StandardMaterial3D.new()
+ m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ m.albedo_color=Color(.8,.89,.98,.24)
+ m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ storm.material_override=m
+ storm.cast_shadow=0
+ storm.scale_amount_min=.004
+ storm.scale_amount_max=.009
+ storm.set_particle_flag(CPUParticles3D.PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY,true)
+ var streak=a.unit("pole").duplicate()
+ var arr=streak.surface_get_arrays(0)
+ var points=arr[Mesh.ARRAY_VERTEX]
+ for j in points.size():points[j].y*=27.
+ arr[Mesh.ARRAY_VERTEX]=points
+ streak.clear_surfaces()
+ streak.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+ storm.mesh=streak
+ add_child(rain_loop)
+ rain_loop.stream=music.tracks.rainfall
+ rain_loop.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+ rain_loop.stream.loop_end=roundi(rain_loop.stream.get_length()*rain_loop.stream.mix_rate)
+ rain_loop.volume_db=-13
+
+func weather(on):
+ raining=on
+ storm.emitting=on
+ if on:rain_loop.play()
+ else:rain_loop.stop()
+ change_time(night)
+ for mat in a.materials.values():mat.set_shader_parameter("rain",1. if on else 0.)
+ note("季候雨　濕地煞車距離增加" if on else "雨停")
+

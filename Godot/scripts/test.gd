@@ -16,7 +16,7 @@ func run(g,args):
   g.press(KEY_J)
   g.hidden=true
   g.cam.look_at_from_position(g.a.at(g.p+Vector2(.53,-1.83),1.47),g.a.at(g.p,1.25))
-  await snap(g,"Alex")
+  await snap(g,"Traveller")
   g.hidden=false
   g.press(KEY_M)
   await snap(g,"Map")

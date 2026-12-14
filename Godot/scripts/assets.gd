@@ -69,7 +69,11 @@ func mesh(id):
  meshes[id]=a
  return a
 
+func unit(k):
+ return mesh(int(info.sections[k][0].id))
+
 var contact
+var windshield
 func make(parent,kind):
  var out=Node3D.new()
  parent.add_child(out)
@@ -87,7 +91,16 @@ func make(parent,kind):
    var def=info.meshes[id]
    var family=def.type if src.override=="" else src.override
    if family=="plaster" and def.radius>250:family="dust"
-   part.material_override=mat(family,city)
+   if family=="glass":
+    if not windshield:
+     windshield=StandardMaterial3D.new()
+     windshield.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+     windshield.cull_mode=BaseMaterial3D.CULL_DISABLED
+     windshield.albedo_color=Color(.35,.56,.63,.19)
+     windshield.roughness=.14
+    part.material_override=windshield
+    part.cast_shadow=0
+   else:part.material_override=mat(family,city)
    if city:
     part.extra_cull_margin=6
     part.visibility_range_end=0 if def.radius>48 else (240 if def.radius>14 else (163 if def.radius>5 else 96))
@@ -102,12 +115,12 @@ func make(parent,kind):
  if kind.begins_with("man"):
   out.set_meta("cast",int(kind.substr(3)))
   if not contact:
-   contact=PlaneMesh.new()
-   contact.size=Vector2(1.12,.84)
+   contact=unit("surface").duplicate()
    contact.material=ShaderMaterial.new()
    contact.material.shader=preload("res://shaders/contact.gdshader")
   var patch=MeshInstance3D.new()
   patch.mesh=contact
+  patch.scale=Vector3(1.12,1.,.84)
   patch.cast_shadow=0
   out.add_child(patch)
   patch.position.y=.042
@@ -169,13 +182,11 @@ func shape(parent,geometry,pos,color,lit=0.):
  return item
 
 func box(parent,pos,size,color,lit=0.):
- var b=BoxMesh.new()
- b.size=size
- return shape(parent,b,pos,color,lit)
+ var item=shape(parent,unit("unit"),pos,color,lit)
+ item.scale=size
+ return item
 
 func ring(parent,pos,r,color):
- var t=TorusMesh.new()
- t.outer_radius=r
- t.inner_radius=r-.054
- t.rings=36
- return shape(parent,t,pos,color,1.25)
+ var item=shape(parent,unit("wave"),pos,color,1.25)
+ item.scale=Vector3.ONE*r
+ return item

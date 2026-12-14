@@ -37,6 +37,8 @@ cuts_report=json.loads((refs/'cuts.json').read_text())
 assert len(cuts_report)>=23
 print('Blender MovieClip samples',len(studies)-2)
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from anatomy import sculpt
+from retarget import fit
 from surface import Draper
 from performance import controls,shapes
 draper=Draper(studies)
@@ -45,7 +47,7 @@ for k in ['eat','fight','fall','run','jump','swim','smoke','walk','nimAg','MkSIS
  assert k+'_0' in studies,k
 # Names, height factor, shoulder breadth, tunic, trousers, complexion, hair, face landmarks
 cast=[
- ('Alex - traveller',1,1,'564d36','b1946d','bb7956','342320',('front',768,381,110,19)),
+ ('US Traveller',1,1,'564d36','b1946d','bb7956','342320',('front',768,381,110,19)),
  ('Dev - wedding guest',1.045,1,'f4e6cc','f1eade','aa6640','181619',('nimAg_3',448,228,61.5,11.1)),
  ('Lata - commuter',.902,.82,'813e40','ab9882','895539','1e1a16',('MkSIS_0',448,211,68,11.9)),
  ('Meera - runner',.954,.85,'651c24','7e1e2c','b6784f','20181a',('vzlnL_0',448,207,47,12.25)),
@@ -270,7 +272,8 @@ def model():
  neck_start=len(parts[b][0])
  prof=[(.049,.021,.036,-.051),(.057,.038,.056,-.039),(.079,.056,.068,-.032),(.109,.069,.079,-.025),(.137,.076,.088,-.019),(.16,.077,.095,-.016),(.195,.078,.096,-.015),(.222,.069,.079,-.012),(.24,.045,.05,-.006),(.249,.009,.008,0)]
  profile=[(y,*[np.interp(y,[p[0] for p in prof],[p[k] for p in prof]) for k in (1,2)],0,np.interp(y,[p[0] for p in prof],[p[3] for p in prof])) for y in np.linspace(.049,.249,92 if hero else (68 if src else 17))]
- ring(b,skin,profile,148 if hero else (96 if src else 28),0,face)
+ if hero:ring(b,skin,profile,148,0,face)
+ else:socket=sculpt(parts[b],role,fem,dye(skin),dye(hair),face)
  hair_start=len(parts[b][0])
  # Swept hairline with lower temples and irregular ridges. The roots turn
  # into the occipital mass instead of ending in a horizontal rim.
@@ -305,12 +308,12 @@ def model():
  lock_start=len(parts[b][0])
  rng=random.Random(role*742+31)
  if not hero and role not in (10,12,23):
-  for i in range(53):
+  for i in range(108+role%5*9):
    angle=rng.random()*2*pi
-   ray=rng.uniform(.00045,.00145)
+   ray=rng.uniform(.00022,.00086)
    strand=[]
    for t in np.linspace(0,1,10):
-    a=angle+(.21*sin(angle) if fem else .48)*t
+    a=angle+(.21*sin(angle) if fem else (.22+.34*sin(role)))*t
     xx,yy,zz=scalp(a,t*.94)
     strand.append((yy+.0017*sin(pi*t),ray*(1.08-.96*t),ray*(1.08-.96*t),xx+.0007*sin(a),zz+.0007*cos(a)))
    ring(b,dye(hair)*rng.uniform(.88,3.1),strand,5)
@@ -323,6 +326,7 @@ def model():
  # Separate sclera, iris, lash line and eyelid rims follow the curvature of
  # each eye socket. All offsets use the actual head profile in local space.
  def eye_depth(x,y):
+  if not hero:return socket(x,y)
   row=min(len(profile)-1,max(0,round((y-.049)/.2*(len(profile)-1))))
   _,width,depth,_,cz=profile[row]
   t=pi-math.asin(x/width)
@@ -374,9 +378,9 @@ def model():
    oval(b,'d6a556',-.003,.197,-.122,.008,.011,.004,14)
  if not src:oval(b,'723834',0,.094,-.108,.026,.004,.004)
  for s in [-1,1]:
-  oval(b,dye(skin)*.78,.076*s,.139,-.006,.011,.026,.016,16)
-  oval(b,dye(skin)*.48,.081*s,.14,-.016,.006,.014,.009,12)
-  ring(b,dye(skin)*.69,[(.115+.04*t,.0027,.0021,s*(.081+.004*sin(t*pi)),-.009-.007*sin(t*5)) for t in np.linspace(0,1,12)],8)
+  if hero:oval(b,dye(skin)*.78,.076*s,.139,-.006,.011,.026,.016,16)
+  if hero:oval(b,dye(skin)*.48,.081*s,.14,-.016,.006,.014,.009,12)
+  if hero:ring(b,dye(skin)*.69,[(.115+.04*t,.0027,.0021,s*(.081+.004*sin(t*pi)),-.009-.007*sin(t*5)) for t in np.linspace(0,1,12)],8)
   if fem:
    ring(b,'c58e46',[(.092,.011,.01,.082*s,-.016),(.099,.012,.01,.082*s,-.016),(.116,.002,.004,.081*s,-.016)],18)
    oval(b,gold,.081*s,.115,-.018,.006,.006,.006,12)
@@ -551,6 +555,7 @@ for line in track.splitlines():
 assert len(info['clips'])==26 and all(len(t)==48 for t in info['clips'].values())
 order=['body','chest','neck','bag','hem']+[s+str(i) for pair in [('arm','elbow','wrist'),('leg','knee','ankle')] for i in range(2) for s in pair]
 info['order']=order
+fit(info['clips'],dest.parent/'captures.json')
 actions=[]
 for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
  id=role if role<14 else [8,2,5,13,10,11,4,2,2,12,4,11,8,12][role-14]
@@ -559,7 +564,7 @@ for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
  if role in (5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21):
   study={5:(634,106,17),7:(403,127,14.5),8:(634,106,17),9:(160,84,17),10:(634,106,17),11:(403,127,14.5),12:(634,106,17),13:(877,163,15)}
   src=('Wardrobe',1536,*study.get(id,(159,84,17)))
- random.seed(id)
+ random.seed(role)
  bones={};parts={};sections={};hero=id==0
  model()
  if 'hem' not in bones:pivot('hem','body',0,1.,0)
@@ -590,6 +595,7 @@ for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
   actor['Study']=ref
   width*=float(np.clip((b-a)/(178 if role!=2 else 157),.965,1.035))
   actor.scale.x=width*height
+ sec[0]["m"][0]=float(actor.scale.x)
  actor.rotation_euler.z=pi
  surface=dict(uv=[],field=[],details=[],pos=[],normal=[],rgb=[],idx=[],bones=[],weights=[])
  offset=0

@@ -37,7 +37,7 @@ func _draw():
  var a=g.atlas
  var plan=g.a.plan
  scale_m=(3.45 if g.east else 2.) if large else (5.8 if g.east else 3.5)
- centre=(Vector2(3,0) if g.east else Vector2.ZERO) if large else g.p
+ centre=(Vector2(33,0) if g.east else Vector2.ZERO) if large else g.p
  draw_rect(Rect2(Vector2.ZERO,size),Color("273941"))
  if g.east:
   draw_rect(Rect2(xy(Vector2(0,-130)),Vector2(160,260)*scale_m),Color("176079"))
@@ -81,6 +81,11 @@ func _draw():
    for place in a.PLACES:
     var p=a.point(place)
     if g.author or a.seen(p):label(xy(p)+Vector2(-31,-19),a.PLACES[place],PAPER,14)
+ for dock in g.moorings:
+  if dock.east==g.east and (g.author or a.seen(dock.p,g.east)):
+   var pt=xy(dock.p)
+   draw_circle(pt,4.,Color("64cfee"))
+   draw_line(pt-Vector2(5,4),pt+Vector2(5,-4),PAPER,2.)
  if g.east:
   for i in 3:
    if not (int(g.data.gangaSeals)&(1<<i)):draw_circle(xy(g.river_stamps[i]),5.,GOLD)
