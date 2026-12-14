@@ -93,10 +93,24 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
  if style in ["phone","eat","smoke"]:
   var target=b.neck.position+Vector3(-.085 if style=="phone" else -.021,.122 if style=="phone" else .063,-.135 if style=="phone" else -.191)
   reach(b.arm0,b.elbow0,b.wrist0,target,Vector3(-.38,-1.,.19),.81 if style=="phone" else .6*pow(sin(PI*fposmod(u,1.)),2.))
+ for side in 2:
+  var flex=.19
+  if style in ["run","dance","hang"]:flex=.51
+  if style in ["spar","counter","shield","guard"]:flex=.91
+  if side==0 and style in ["phone","eat","smoke"]:flex=.65
+  grip(b,side,flex)
  performance(person,b,id,style,t)
  b.contact.visible=style not in ["swim","hang","jump","seat"]
  b.skeleton.set_bone_pose_position(1,b.body.position)
  for i in joints.size():b.skeleton.set_bone_pose_rotation(b.bindings[i],b[joints[i]].quaternion)
+
+static func grip(b,side,amount):
+ var sign=1. if side==0 else -1.
+ var k=str(side)
+ for name in ["curl"+k,"tips"+k]:
+  var joint=b[name]
+  joint.rotation.z=amount*sign*(1.09 if name.begins_with("curl") else 1.22)
+  b.skeleton.set_bone_pose_rotation(b.skeleton.find_bone(name),joint.quaternion)
 
 # Secondary motion integrates in actor space. Reset across warps, sleep and seek.
 static func performance(person,b,id,style,t):
@@ -133,7 +147,11 @@ static func performance(person,b,id,style,t):
   smile=-.59
  if style=="fall":blink=maxf(blink,.84)
  b.fabric.set_shader_parameter("expression",Vector4(blink,smile,brow,clock))
- var speech=absf(sin(clock*13.1)*cos(clock*4.7)) if style in ["phone","wave","eat","cheer","point","serve"] else .06
+ var speaking=b.get("talk_until",0.)>t
+ if speaking:
+  b.neck.rotation.y+=.069*sin(clock*3.)
+  b.neck.rotation.x+=.043*sin(clock*5.13)
+ var speech=absf(sin(clock*13.1)*cos(clock*4.7)) if speaking or style in ["phone","wave","eat","cheer","point","serve"] else .06
  b.fabric.set_shader_parameter("gaze",Vector2(tanh(sin(clock*1.86)*4.)*.75,speech))
  cloth(b)
  b.fabric.set_shader_parameter("lag",b.hang)
@@ -143,6 +161,10 @@ static func cloth(b):
  for i in 2:
   var k=b.body.transform*(b["leg"+str(i)].transform*b["knee"+str(i)].position)
   b.fabric.set_shader_parameter("knee_left" if i==0 else "knee_right",k)
+  var thigh=b.body.transform*b["leg"+str(i)].position
+  var shin=b.body.transform*b["leg"+str(i)].transform*b["knee"+str(i)].transform*b["ankle"+str(i)].position
+  b.fabric.set_shader_parameter("hip_left" if i==0 else "hip_right",thigh)
+  b.fabric.set_shader_parameter("heel_left" if i==0 else "heel_right",shin)
 
 # Analytic two-link IK. All inputs use the parent of the upper joint as the reference frame.
 static func reach(upper,mid,tip,target,pole,weight):
@@ -182,9 +204,28 @@ static func plant(b,track,index,fraction,clock,style):
    b.pins[side]=null
    continue
   var goal=b.root.to_local(pin)
+  var toe=b.root.global_basis*Vector3.FORWARD
+  var lateral=b.root.global_basis*Vector3.RIGHT
+  var q=Vector2(pin.x,pin.z)
+  var heading=Vector2(toe.x,toe.z).normalized()
+  var across=Vector2(lateral.x,lateral.z).normalized()
+  var pitch=0.
+  var bank=0.
   goal.y=.109
+  var surface=b.floor_sample.call(q)
+  if absf(surface-b.root.global_position.y)<.42:
+   var tip=b.floor_sample.call(q+heading*.143)
+   var heel=b.floor_sample.call(q-heading*.049)
+   var outer=b.floor_sample.call(q+across*.057)
+   var inner=b.floor_sample.call(q-across*.057)
+   pitch=clampf(atan2(tip-heel,.192),-.38,.38)
+   bank=clampf(atan2(outer-inner,.114),-.27,.27)
+   var contact=maxf(surface,maxf(tip-sin(pitch)*.143,heel+sin(pitch)*.049))
+   goal.y=b.root.to_local(Vector3(pin.x,contact,pin.z)).y+.109
+   goal.y=clampf(goal.y,-.086,.36)
   goal.x=clampf(goal.x,-.32,.32)
   goal.z=clampf(goal.z,-.45,.45)
   reach(upper,joint,foot,b.body.transform.affine_inverse()*goal,Vector3((2.*side-1.)*.058,0.,-1.),support)
   var straight=(b.body.quaternion*upper.quaternion*joint.quaternion).inverse()
-  foot.quaternion=foot.quaternion.slerp(straight,.96*support)
+  var slope=Quaternion(Vector3.RIGHT,pitch)*Quaternion(Vector3.BACK,bank)
+  foot.quaternion=foot.quaternion.slerp(straight*slope,.96*support)

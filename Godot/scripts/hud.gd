@@ -236,6 +236,7 @@ func _draw():
   word(50,95,"剩 %.0f 秒　I 交收　Delete 放棄"%st.favour.remaining,17)
  elif g.job<0 and st.nearby_person():hint="I　同路人互動　　 "+hint
  if st.favour.is_empty() and st.workshop()>=0:hint="I　維修車身　₹480" if st.driver else "I　工場飲茶休息　₹25"
+ if g.stage==1 and g.job in [1,3,4,6] and not g.detour and not g.declined:hint=g.option_text()
  if g.msg>0:hint=g.message
  rect(w*.5-307,h-84,614,50)
  center(w*.5,h-51,hint,19)
@@ -245,7 +246,7 @@ func _draw():
   word(50,62,g.title(id)+"　%d m"%g.p.distance_to(g.target()),21,GOLD)
   var sub="跟住金色路線，到埗按 E"
   if g.job>=0:
-   sub="%d / %d　　 %.0f 秒"%[g.stage+1,g.STEPS[g.job].size(),g.timer]
+   sub="%d / %d　　 %.0f 秒"%[g.stage+1,g.itinerary.size(),g.timer]
    if g.job==0:sub+="　咖哩 %d%%"%g.soup
    if g.job==5:sub+="　舒適度 %d%%"%g.comfort
    if g.job==1:

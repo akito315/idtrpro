@@ -179,10 +179,10 @@ func clearance(p,segments):
   best=maxf(best,lerpf(edge[3],edge[4],u)-(delta-edge[1]*u).length())
  return best
 
-func depth(p):
+func depth(p,below=false):
  var k=cell(p)
  if not channels.has(k):return -INF
  var dist=clearance(p,channels[k])
- if dist>-.4 and decks.has(k) and clearance(p,decks[k])>0:return -1.
+ if not below and dist>-.4 and decks.has(k) and clearance(p,decks[k])>0:return -1.
  return dist
 

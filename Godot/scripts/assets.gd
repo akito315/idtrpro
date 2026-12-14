@@ -67,9 +67,9 @@ func mesh(id):
  var a=ArrayMesh.new()
  var flags=(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if arrays[Mesh.ARRAY_CUSTOM0]!=null else 0
  var shapes:Array[Array]=[]
- if desc.get("crush",false):
+ if desc.has("crush"):
   a.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_RELATIVE
-  for side in ["Left","Right"]:
+  for side in desc.crush:
    a.add_blend_shape(side)
    var shape=[]
    shape.resize(Mesh.ARRAY_MAX)
@@ -139,6 +139,7 @@ func make(parent,kind):
   out.add_child(patch)
   patch.position.y=.042
   patch.visibility_range_end=24.
+  rig.floor_sample=ground
   rig.contact=patch
   var skeleton=Skeleton3D.new()
   rig.root.add_child(skeleton)
@@ -177,7 +178,26 @@ func make(parent,kind):
  if kind.begins_with("man"):preload("motion.gd").pose(out,0.,0.,"idle")
  return out
 
+func bridge(p):
+ if east:return 0.
+ var lift=0.
+ for s in plan.spans:
+  var dx=p.x-s[0]
+  var dz=p.y-s[1]
+  var lateral=absf(dx*s[3]-dz*s[2])-s[4]-.4
+  if lateral>=2.8:continue
+  var t=dx*s[2]+dz*s[3]
+  var h=1.-smoothstep(0.,14.,maxf(s[5]-t,t-s[6]))
+  lift=maxf(lift,2.78*h*(1.-smoothstep(0.,2.8,lateral)))
+ return lift
+
 func ground(p):
+ return terrain_height(p)+bridge(p)
+
+func water(p):
+ return 0. if east else terrain_height(p)*.96-.024
+
+func terrain_height(p):
  if east and p.x>=85.5:return .245
  if east and p.x>=83.25:return -.13+.093*floorf((p.x-83.25)/.45)
  if east:return minf(2.77,maxf(0.,floorf(-p.x/.71)*.198)) if p.x<0 else (.53 if absf(p.y-2.)<7.2 and p.x<20.6 else -.93)

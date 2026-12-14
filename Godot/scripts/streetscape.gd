@@ -89,7 +89,7 @@ func build(game):
  rng.seed=842
  var address=0
  for lot in game.a.plan.lots:
-  if lot.kind==3:continue
+  if lot.kind==3 or lot.get('rebuilt',false):continue
   var rot=Basis(Vector3.UP,lot.a)
   var front=Vector2(lot.x+lot.s*lot.d,lot.z+lot.c*lot.d)
   frame=Transform3D(rot,game.a.at(front))

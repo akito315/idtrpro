@@ -12,6 +12,10 @@ uniform vec2 knee_plane;
 uniform vec2 gaze;
 uniform vec3 knee_left;
 uniform vec3 knee_right;
+uniform vec3 hip_left;
+uniform vec3 hip_right;
+uniform vec3 heel_left;
+uniform vec3 heel_right;
 uniform float wetness=0.;
 uniform float rain=0.;
 uniform float metres=3.0;
@@ -43,9 +47,16 @@ void vertex(){
   if(weight>.001){
    for(int i=0;i<2;i++){
     vec3 centre=i==0?knee_left:knee_right;
-    vec3 radial=VERTEX-centre;
-    float dist=length(radial);
-    VERTEX+=radial/max(.001,dist)*max(.0,.103-dist)*smoothstep(.02,.16,weight);
+    vec3 hip=i==0?hip_left:hip_right;
+    vec3 heel=i==0?heel_left:heel_right;
+    for(int limb=0;limb<2;limb++){
+     vec3 axis=(limb==0?hip:heel)-centre;
+     float along=clamp(dot(VERTEX-centre,axis)/max(.0001,dot(axis,axis)),0.,1.);
+     vec3 radial=VERTEX-(centre+along*axis);
+     float dist=length(radial);
+     float radius=mix(.093,limb==0?.116:.063,along);
+     VERTEX+=radial/max(.001,dist)*max(.0,radius-dist)*smoothstep(.02,.16,weight);
+    }
    }
   }
   VERTEX.xz+=strand*(lag.xz*.04+.0028*vec2(wind,cos(expression.w*2.14)));
@@ -74,7 +85,11 @@ void vertex(){
   float wave=sin(TIME*1.66+pos.z*.82+pos.x*.68)*.076+.028*sin(TIME*3.4+pos.x);
   VERTEX.x+=wave*(1.-fract(UV.y*2.));
  }
- if(family==10)VERTEX.x+=.078*sin(TIME*1.43+pos.z+.72*pos.x);
+ if(family==10){
+  float gust=sin(TIME*1.31+.46*pos.z+.27*pos.x)+.44*sin(TIME*2.7+pos.y+pos.z);
+  VERTEX.x+=.057*gust;
+  VERTEX.y+=.017*sin(4.51*TIME+pos.x*11.+pos.z*8.)+.016*gust;
+ }
 }
 float hash(vec2 p){
  vec3 k=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -171,11 +186,20 @@ void fragment(){
   float ceiling=step(.91,fract(pane.y))*step(.33,room);
   float shutter=step(.68,lit)*step(.51,blind.y)*smoothstep(.05,.24,fract(metric.y*10.));
   float glass=frame*step(1.2,P.y);
+  // Broken-up skyline, horizontal light shelves and occasional half-lowered blinds.
+  float sector=hash(cell*vec2(.83,.49));
+  float height=hash(vec2(floor(atan(R.x,R.z)*34.),2.))*.28;
+  float silhouette=1.-smoothstep(height-.012,height+.016,R.y);
+  extra*=1.-silhouette*.44*(1.-f);
+  float shelf=step(.953,fract(pane.y+sector*.041));
+  float halfblind=step(.62,sector)*step(.28+.43*room,blind.y);
+  col=mix(col,vec3(.18,.156,.123),glass*halfblind*.33);
+  extra+=glass*(shelf*.071+halfblind*.059)*vec3(.96,.87,.69);
   col*=.51+.39*lit;
   extra*=.78+.33*room;
   extra+=glass*vec3(.17,.143,.108)*(ceiling*.31+shutter*.32+.22*room);
   extra+=dusk*glass*ceiling*vec3(.25,.24,.21);
-  rough=.18; METALLIC=.31;
+  rough=.143+.077*sector; METALLIC=.31;
  }else if(family==9||family==18){
   vec2 wp=P.xz*.083;
   vec3 rip=texture(relief,wp+TIME*.016).rgb+texture(relief,wp.yx*.54+TIME*.019).rgb-1.;
@@ -197,8 +221,9 @@ void fragment(){
    METALLIC=.11;
   }
  }else if(family==10){
-  col*=.89+.18*sin(P.x*6.2+P.y*3.4);
-  extra=col*.108;
+  float leaf_light=clamp(.38+n.y*.38+.24*texture(wear,P.xz*.73).g,0.,1.);
+  col*=.57+.67*leaf_light;
+  extra=col*(.067+.11*max(0.,-dot(n,normalize(vec3(-.31,.39,-1.)))))*(1.-.83*dusk);
  }else if(family==11){
   float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
   float film=texture(wear,loc.xz*.82+loc.y*.38).r;
@@ -241,7 +266,10 @@ void fragment(){
   col*=.957+.071*pores+.036*micro;
   vec3 strands=texture(relief,fabric*vec2(8.,1.4)).xyz*2.-1.;
   vec3 pore=texture(relief,fabric*26.).rgb*2.-1.;
-  NORMAL=normalize(NORMAL+strands*.082*hair+pore*.048*skin*(1.-cornea));
+  vec3 threads=texture(relief,fabric*vec2(13.,22.)).xyz*2.-1.;
+  float textile=(1.-skin)*(1.-hair);
+  NORMAL=normalize(NORMAL+strands*.124*hair+pore*.054*skin*(1.-cornea)+threads*.051*textile);
+  rough=clamp(rough+.041*(threads.r+threads.g)*textile,.07,.94);
   float wet_cloth=max(wetness,rain*.88);
   rough=mix(rough,.28,wet_cloth*.74);
   col*=1.-wet_cloth*mix(.27,.083,skin);

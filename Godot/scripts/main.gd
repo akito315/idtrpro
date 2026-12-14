@@ -11,6 +11,7 @@ var sky=ShaderMaterial.new()
 var lamps=[]
 func lighting():
  var w=WorldEnvironment.new()
+ w.name='WorldEnvironment'
  add_child(w)
  w.environment=env
  env.background_mode=Environment.BG_SKY
@@ -21,7 +22,7 @@ func lighting():
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  env.fog_enabled=true
  env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
- env.tonemap_exposure=.91
+ env.tonemap_exposure=.94
  var lens=MeshInstance3D.new()
  lens.mesh=a.unit("screen")
  lens.extra_cull_margin=2048.
@@ -42,7 +43,9 @@ func lighting():
  sun.shadow_enabled=true
  sun.directional_shadow_max_distance=62
  sun.shadow_bias=.043
- sun.shadow_normal_bias=.82
+ sun.shadow_normal_bias=.49
+ sun.directional_shadow_blend_splits=true
+ sun.shadow_blur=1.32
  sun.light_angular_distance=1.05
  sun.look_at_from_position(Vector3(-31,39,-100),Vector3.ZERO)
  for i in 7:
@@ -66,8 +69,8 @@ func change_time(to_night):
  env.fog_density=.011 if night else .0025
  env.fog_light_color=Color("263454") if night else Color("ffe6c2")
  env.fog_light_energy=.66 if night else .568
- env.fog_sun_scatter=.079 if not night else .03
- env.fog_aerial_perspective=.18 if not night else .065
+ env.fog_sun_scatter=.162 if not night else .042
+ env.fog_aerial_perspective=.147 if not night else .065
  sun.light_color=Color("9cbcff") if night else Color("ffdfa9")
  sun.light_energy=.45 if night else .81
  if raining:
@@ -122,6 +125,8 @@ var hidden=false
 var aerial=false
 var objective=-1
 var job=-1
+var detour=false
+var declined=false
 var itinerary=[]
 var comfort=100.
 var request_stop=false
@@ -155,7 +160,12 @@ func _ready():
  var args=OS.get_cmdline_user_args()
  in_test="--shots" in args or "--test" in args or "--travel" in args
  if in_test:seed(875)
- atlas=Atlas.new(a.plan,in_test)
+ atlas=Atlas.new(a.plan,in_test or author)
+ if author:
+  atlas.data=official.data.duplicate(true)
+  atlas.fog=official.atlas.fog.duplicate()
+  atlas.ganga=official.atlas.ganga.duplicate()
+  atlas.open_count=official.atlas.open_count
  data=atlas.data
  music=preload("sound.gd").new(self)
  add_child(city)
@@ -202,7 +212,7 @@ func _ready():
  ui.g=self
  layer.add_child(ui)
  ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- get_window().files_dropped.connect(drop_files)
+ if not author:get_window().files_dropped.connect(drop_files)
  if "gangaSeals" not in data:data.gangaSeals=0
  atlas.explore(p)
  follow(0.)
@@ -213,6 +223,7 @@ func _ready():
   await preload("test.gd").new().run(self,args)
 
 func drop_files(paths):
+ if not is_processing():return
  if paths.size()==1 and paths[0].get_extension()=="json":
   note("舊版進度已合併" if atlas.legacy(paths[0]) else "未能識別舊版進度檔")
 
@@ -356,6 +367,8 @@ func activate(id):
   itinerary[2]=["rail","fort","mill"].pick_random()
   itinerary[4]=["d","gate","kala"].pick_random()
  takeout=false
+ detour=false
+ declined=false
  stage=0
  beats=0
  soup=100.
@@ -439,7 +452,40 @@ func task(dt,old_speed):
 func advance():
  stage+=1
  music.fx("chime")
- if stage>=STEPS[job].size():end_task(true,"完成　"+Atlas.TASKS[job])
+ if stage>=itinerary.size():
+  end_task(true,"完成　"+Atlas.TASKS[job]+("　加演路線" if detour else ""))
+ elif stage==1 and job in [1,3,4,6]:
+  note(option_text())
+
+func option_text():
+ return {1:"Y 去藝術中心加演　X 原定拍攝",3:"Y 轉入市集躲避　X 繼續追逐",4:"Y 加送茶檔　X 原定派送",6:"Y 改跑河岸段　X 原定環城線"}.get(job,"")
+
+func branch(accept):
+ if stage!=1 or job not in [1,3,4,6] or detour or declined:return false
+ if not accept:
+  declined=true
+  note("照原定路線")
+  return true
+ detour=true
+ match job:
+  1:
+   itinerary[1]="art" if itinerary[1]!="art" else "film"
+   itinerary[3]="fort"
+   timer+=9.
+   beats=0
+  3:
+   itinerary[1]="bazaar"
+   timer-=6.
+   street.heat=maxf(0.,street.heat-5.)
+   street.plates=maxi(1,street.plates-1)
+  4:
+   itinerary.insert(2,"tea" if itinerary[1]!="tea" else "mill")
+   timer+=18.
+  6:
+   itinerary[1]="drive" if itinerary[0]!="drive" else "bkc"
+   timer-=4.
+ note("已改路　跟住地圖到下一站")
+ return true
 
 func film_beat():
  if job!=1 or p.distance_to(target())>5.1 or abs(street.speed)>1.6:return
@@ -452,7 +498,7 @@ func film_beat():
  if dancing>0:return
  dancing=.51
  if stage==4:beats+=1
- if stage!=4 or beats>=3:advance()
+ if stage!=4 or beats>=(4 if detour else 3):advance()
 
 func tea():
  if not east:
@@ -513,7 +559,7 @@ func walk(dt,axis):
  if not afloat:velocity=velocity.move_toward(move*maxv,dt*(19. if move!=Vector2.ZERO else 23.))
  var q=p+velocity*dt
  if east:
-  var edge=87. if q.x<0 else 102.
+  var edge=87.+15.*smoothstep(-.1,14.,q.x)
   q.y=clampf(q.y,-edge,edge)
   q.x=clampf(q.x,-10.43,114.82)
   for i in range(0,16,3):
@@ -560,7 +606,7 @@ func follow(dt):
  var dir=Vector3(f.x,0,f.y)
  var base=a.at(p,1.54+minf(.49,jump*.55) if not v else 1.88)
  if afloat or craft:
-  base=Vector3(p.x,(.49 if afloat else 1.22)+(0. if east else a.ground(p)),p.y)
+  base=Vector3(p.x,(.49 if afloat else 1.22)+a.water(p),p.y)
  if v and street.cabin:
   var mount=street.driver.ob.to_global(Fleet.SEAT[street.driver.i]+Vector3(.0,.734,-.265))
   cam.look_at_from_position(mount,mount+dir*4.-Vector3.UP*(pitch*3.))
@@ -576,7 +622,14 @@ func follow(dt):
  elif p.x-f.x*dist< -14.2:dist=clampf((p.x+14.2)/maxf(.02,f.x),.56,dist)
  var look=dir*cos(pitch)-Vector3.UP*sin(pitch)
  var pos=base+s-look*dist+Vector3.UP*(.76 if v else 0.)
- pos.y=maxf(a.ground(Vector2(pos.x,pos.z))+.38,pos.y)
+ var eye=Vector2(pos.x,pos.z)
+ if not east and (immersed or craft or afloat):
+  # Keep the camera under the soffit while either end enters a bridge.
+  if a.bridge(eye)>.63 or a.bridge(p)>.63:
+   pos=base+s-look*minf(dist,2.48)
+   pos.y=clampf(pos.y,a.water(p)+.31,a.water(p)+1.78)
+  else:pos.y=maxf(pos.y,a.water(eye)+.38)
+ else:pos.y=maxf(a.ground(eye)+.38,pos.y)
  cam.look_at_from_position(pos,base+s+look*4.7)
  if dizzy>0:cam.rotate_object_local(Vector3.FORWARD,.041*dizzy*sin(time*2.))
 
@@ -631,11 +684,17 @@ func press(k):
    gesture=["cheer","stretch","point","dance"][k-KEY_7 if k!=KEY_0 else 3]
    length=3.
   KEY_BACKSPACE:
-   if street.driver and street.driver.overturned!=0.:
-    street.driver.overturned=0.
-    street.driver.roll=0.
-    street.driver.tip=0.
-    street.driver.sway=0.
+   var car=street.driver if street.driver else street.close_car()
+   if car and car.overturned!=0.:
+    car.overturned=0.
+    car.roll=0.
+    car.pivoting=false
+    car.tip=0.
+    car.sway=0.
+    car.pitch=0.
+    car.ob.rotation=Vector3(0,car.yaw,0)
+    car.ob.position=a.at(car.p)
+    Fleet.reset_wheels(car)
     street.speed=0.
     note("車輛已扶正")
   KEY_C:
@@ -652,6 +711,7 @@ func press(k):
    if street.driver:street.sound()
   KEY_U:street.mod_car()
   KEY_Y:
+   if branch(true):return
    if job==5 and stage==1 and not request_stop and p.distance_to(target())<5.1 and absf(street.speed)<1.:
     itinerary[1]="tea"
     request_stop=true
@@ -667,6 +727,7 @@ func press(k):
     end_task(true,"導演收到膠卷　"+("交易曝光" if data.deal else "誠信結局"))
    elif job!=3:street.settle()
   KEY_X:
+   if branch(false):return
    if job==5 and stage==1 and not request_stop and p.distance_to(target())<5.1 and absf(street.speed)<1.:
     request_stop=true
     comfort-=12.
@@ -764,49 +825,72 @@ func _exit_tree():
 
 # Author mode uses a temporary passport. No write-through into the travel save.
 var author=false
-var real_atlas
-var home={}
+var official
+var sleeping=false
+var paused_audio=[]
 func test_mode():
- if trial.mode>=0:return
- street.stop_ride()
- if job>=0:end_task(false,"已取消行程")
- street.clear_heat()
- if street.driver:
-  street.speed=0.
-  street.leave(true)
-  if street.driver:
-   note("請先喺空曠位置落車")
-   return
- if not author:
-  atlas.save()
-  home={"pos":p,"east":east,"night":night,"vitals":vitals.duplicate(),"yaw":yaw,"view":view,"pitch":pitch}
-  real_atlas=atlas
-  atlas=Atlas.new(a.plan,true)
-  atlas.data=data.duplicate(true)
-  atlas.fog=real_atlas.fog.duplicate()
-  atlas.ganga=real_atlas.ganga.duplicate()
-  atlas.open_count=real_atlas.open_count
-  data=atlas.data
-  author=true
-  note("TEST MODE　兩區全圖已解鎖　進度不會儲存")
- else:
-  if east!=home.east:river_visit()
-  p=home.pos
-  vitals=home.vitals
-  yaw=home.yaw
-  view=home.view
-  pitch=home.pitch
-  change_time(home.night)
-  atlas=real_atlas
-  real_atlas=null
-  data=atlas.data
-  author=false
-  note("已還原正式行程及地圖迷霧")
- reset_pose()
+ if trial.mode>=0 or sleeping:return
+ sleeping=true
+ call_deferred("switch_passport")
+
+func switch_passport():
+ # Freeze the complete running scene, including timers, tweens, traffic and job state.
+ if author:
+  process_mode=Node.PROCESS_MODE_DISABLED
+  visible=false
+  ui.get_parent().visible=false
+  get_node("WorldEnvironment").environment=null
+  official.restore_game()
+  queue_free()
+  return
+ atlas.save()
+ get_window().files_dropped.disconnect(drop_files)
+ process_mode=Node.PROCESS_MODE_DISABLED
+ visible=false
+ ui.get_parent().visible=false
+ get_node("WorldEnvironment").environment=null
+ for sound in find_children("*","AudioStreamPlayer",true,false):
+  if sound.playing and not sound.stream_paused:
+   sound.stream_paused=true
+   paused_audio.append(sound)
+ var other=load("res://Mumbai.tscn").instantiate()
+ other.author=true
+ other.official=self
+ other.a.meshes=a.meshes.duplicate()
+ other.p=p if not east else Vector2(-2.42,68.)
+ get_tree().root.add_child(other)
+ if east:other.river_visit()
+ other.p=p
+ other.yaw=yaw
+ other.view=view
+ other.pitch=pitch
+ other.music.mute=music.mute
+ other.change_time(night)
+ other.reset_pose()
+ other.panel="settings"
+ other.note("TEST MODE　兩區全圖已解鎖　退出時還原正式行程")
+ other.follow(0.)
+
+func restore_game():
+ get_node("WorldEnvironment").environment=env
+ get_window().files_dropped.connect(drop_files)
+ for sound in paused_audio:
+  if is_instance_valid(sound):sound.stream_paused=false
+ paused_audio.clear()
+ sleeping=false
+ process_mode=Node.PROCESS_MODE_INHERIT
+ visible=true
+ cam.make_current()
+ ui.get_parent().visible=true
+ AudioServer.set_bus_mute(0,music.mute)
+ note("正式行程已恢復　任務、乘客、通緝同地圖進度保留")
 func clear_transit():
  street.favour.clear()
  street.stop_ride()
- if street.parked and is_instance_valid(street.parked.ob):Fleet.door(street.parked.ob,0.)
+ if street.parked and is_instance_valid(street.parked.ob):
+  Fleet.door(street.parked.ob,0.)
+  Fleet.passenger_door(street.parked.ob,0.)
+ street.guest_exit=false
  street.parked=null
  street.exiting=0.
  street.seated=0.
@@ -820,6 +904,7 @@ func clear_transit():
  ferry_speed=0.
  music.motor(false)
  dock_exit=0.
+ immersed=false
  player.visible=true
  knocked=0.
  dizzy=0.
@@ -875,16 +960,18 @@ var wake=[]
 var dizzy=0.
 var raining=false
 var ferry_speed=0.
+var stroke_angle=0.
 var dock_exit=0.
+var immersed=false
 func water_depth(q):
  if east:
   if q.x<0 or (absf(q.y-2.)<=7.22 and q.x<20.6):return -1.
   return minf(q.x,84.15-q.x)
- return atlas.depth(q)
+ return atlas.depth(q,immersed or afloat or craft!=null)
 
 func launch(kind,parent,at):
  var boat=a.make(parent,kind)
- boat.position=Vector3(at.x,0. if parent==river else a.ground(at)-.024,at.y)
+ boat.position=Vector3(at.x,0. if parent==river else a.water(at),at.y)
  moorings.append({"ob":boat,"p":at,"id":5 if kind=="jet" else 6,"east":parent==river})
 
 func near_boat():
@@ -899,6 +986,7 @@ func embark():
   if not east and atlas.solid(q):q=p-side*1.37
   if not east and atlas.solid(q):return
   p=q
+  immersed=true
   craft=null
   ferry_speed=0.
   velocity=Vector2.ZERO
@@ -907,6 +995,7 @@ func embark():
   return
  var dock=near_boat()
  if dock:
+  if not east and a.bridge(p)>1. and not immersed:return
   craft=dock
   p=dock.p
   yaw=dock.ob.rotation.y
@@ -932,11 +1021,22 @@ func sail(dt,axis):
   p=q
  else:ferry_speed*=.54
  craft.p=p
- craft.ob.position=Vector3(p.x,(0. if east else a.ground(p)-.024)+.034*sin(time*3.76),p.y)
+ craft.ob.position=Vector3(p.x,a.water(p)+.034*sin(time*3.76),p.y)
  craft.ob.rotation=Vector3(.031*sin(time*2.),yaw,-axis.x*ferry_speed*.013)
  player.position=craft.ob.to_global(Fleet.anchor(player,craft.id))
  player.rotation=craft.ob.rotation
- Fleet.sit(player,craft.id,time,axis.x*.33)
+ var rig=craft.ob.get_meta("rig")
+ if jet:
+  rig.handle.rotation.y=-axis.x*.33
+  Fleet.sit(player,craft.id,time,axis.x*.33)
+ else:
+  stroke_angle=fposmod(stroke_angle+dt*ferry_speed*1.37,TAU)
+  var sweep=.47*sin(stroke_angle)
+  for side in 2:
+   var oar=rig["oar"+str(side)]
+   oar.rotation.y=(2*side-1)*sweep
+   oar.rotation.x=-.18*maxf(0.,-cos(stroke_angle))
+  Fleet.sit(player,craft.id,time,sweep)
  music.engine.pitch_scale=.72+absf(ferry_speed)*.061
  ripples(ferry_speed)
 
@@ -945,7 +1045,7 @@ func ripples(speed):
   var r=wake[j]
   var u=fposmod(time*1.16+j*.25,1.)
   var v=p-forward(yaw)*u*minf(5.,absf(speed)*.69)
-  r.position=Vector3(v.x,.027+(0. if east else a.ground(v)-.024),v.y)
+  r.position=Vector3(v.x,.027+a.water(v),v.y)
   r.scale=Vector3(.26+1.13*u,.018,.19+.67*u)
   r.visible=true
   r.material_override.albedo_color=Color(.73,.81,.73,.48*(1.-u))
@@ -954,7 +1054,8 @@ func swim(dt,boost,move):
  var depth=water_depth(p)
  if jump>.04:return false
  if depth<=0.:
-  if afloat or (wet>.93 and dock_exit==0.):
+  if immersed:
+   immersed=false
    dock_exit=.54
    wet=minf(wet,.92)
    velocity*=.57
@@ -962,11 +1063,12 @@ func swim(dt,boost,move):
   afloat=false
   shore=p
   return false
+ immersed=true
  var sprint=boost and vitals[1]>16 and move.length()>.2
  var tainted=east and (p.x<9. or sin(p.y*.32+p.x*.71)>.57)
  var drifting=Vector2(.03,-.22) if east else Vector2(-.21,.072)
  velocity=velocity.move_toward(move*(3.7 if sprint else 1.93)+drifting,dt*8.)
- var level=0. if east else a.ground(p)*.96-.024
+ var level=a.water(p)
  if depth<.53:
   afloat=false
   player.position=Vector3(p.x,level-.027,p.y)
@@ -995,6 +1097,7 @@ func swim(dt,boost,move):
  if vitals[1]<15 and msg<=0:note("耐力不足　立即靠岸")
  if vitals[1]<=0 or vitals[0]<=0:
   p=shore
+  immersed=false
   afloat=false
   velocity=Vector2.ZERO
   vitals[1]=24.

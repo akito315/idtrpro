@@ -14,3 +14,5 @@
 
 - v0.8.0 已進行一輪開發，未試玩或驗收。下一輪 GEN 先讀 Docs/CHECKLIST.md 最新剩餘項同 Docs/NEXT.md。請勿將匯出成功當作畫質、物理或玩法已獲接納。
 - v0.9.0 已改動六項 REVIEW，已匯出但未遊玩驗收。留意工場同車輛分件跟 Blender 匯出，重建時按 cast → district → workshop（包含 streets）→ pack 次序。下一輪仍然等玩家叫 GEN。
+
+- v0.10.0 已更新並匯出，未試玩或驗收。角色由 cast 匯入 outfitter，街景由 workshop 匯入 streets 同 addresses。保留原始地段順序同橋面資料。下輪等玩家叫 GEN。

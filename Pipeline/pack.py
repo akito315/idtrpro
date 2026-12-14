@@ -44,8 +44,8 @@ with zipfile.ZipFile(root/'city.pak','w',zipfile.ZIP_DEFLATED,compresslevel=5) a
   if 'details' in raw:chunks.append(block(raw['details'].reshape(-1,2),35))
   if 'field' in raw:chunks.append(raw['field'].tobytes())
   if 'Left' in raw:
-   item['crush']=True
-   for side in ('Left','Right'):pack.writestr(str(i)+side,block(raw[side].reshape(-1,3),36))
+   item['crush']=['Left','Right','RearLeft','RearRight','SideLeft','SideRight']
+   for side in item['crush']:pack.writestr(str(i)+side,block(raw[side].reshape(-1,3),36))
   item['size']=list(map(len,chunks))
   item['radius']=float(max(np.ptp(p,axis=0)))
   pack.writestr(str(i),b''.join(chunks))

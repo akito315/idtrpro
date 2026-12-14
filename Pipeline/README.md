@@ -24,6 +24,12 @@ python Pipeline/actors.py /tmp/mithi/raw /tmp/mithi/PrivateClips /tmp/mithi/work
 5. district.py processes the retained city meshes through Blender, opening river access. workshop.py builds new vehicle and architectural meshes in Blender, reads the evaluated vertices and normals, and exports the articulated parts. pack.py assembles the Godot archive. Use the full actors.py workflow for a rebuild.
 6. The native project needs the matching Windows templates. Run `godot --headless --editor --import` and `godot --headless --export-release "Windows Desktop" /path/to/IndiaTravelSimulator.exe` from Godot.
 
+## 0.10.0 production notes
+
+The Blender build order is cast, district, workshop, pack. Keep the approved tourist and the local capture studies. The export includes two hand joints on each side, outside the shared action order. The procedural grip overlays the body performance in Godot. The NPCs use the CC0 hm08 body and head loops. See [outfitter.py](outfitter.py) for A-pose fitting, clothes and skin weights.
+
+[Fixed street addresses](addresses.py) use indices in the original ordered plan. Keep that order when rebuilding the old street network. A changed plan requires remapping the 14 tower outlines and nine shop addresses. The district pass raises road vertices on eight river crossings. The corresponding span coordinates and local collision rectangles ship inside the bundle. Keep the deck profile in assets.gd aligned with district.py.
+
 ## 0.9.0 production notes
 
 The offline Blender stage reads the 38 MakeHuman CC0 [targets](data/sculpts) from [this upstream revision](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets). Their attribution remains in each file. `portraits.py` drives the individual NPC cuts on the shared base. The original protagonist uses the existing head. `retarget.plant` bakes support weights for Godot's two-link limb solver.

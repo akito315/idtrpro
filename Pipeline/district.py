@@ -33,6 +33,26 @@ output=(dst/'mesh.bin').open('wb')
 processed={}
 roofs={}
 library=catalog['meshes'];catalog['meshes']=[]
+# Bridge chainage measured along each original centreline in metres.
+spans={('bkc','one'):(10,29),('river','bend'):(14,30),('club','west'):(14,31),
+       ('rail','embassy'):(17,34),('kor','kurla'):(34,65),('avenue','turn'):(38,53),
+       ('studio','avenue'):(7,21),('plaza','bkc'):(35,51)}
+plan['spans']=[]
+for road in plan['roads']:
+    key=(road['a'],road['b'])
+    if key in spans:
+        lo,hi=spans[key]
+        plan['spans'].append([road[k] for k in ('x','z','dx','dz')]+[road['width']/2,lo,hi])
+def grade(pos):
+    lift=np.zeros(len(pos))
+    for x,z,u,v,w,lo,hi in plan['spans']:
+        a=pos[:,0]-x;b=pos[:,2]-z
+        t=a*u+b*v
+        h=np.clip(1-np.maximum(lo-t,t-hi)/14,0,1)
+        k=np.clip(1-(abs(a*v-b*u)-w-.4)/2.8,0,1)
+        lift=np.maximum(lift,2.78*h*h*(3-2*h)*k*k*(3-2*k))
+    return lift
+
 def rebuild(i):
     item=library[i];attrs={}
     offset=item['start']
@@ -51,6 +71,8 @@ def rebuild(i):
         # Replace the baked decorative craft with independently placed hulls.
         center=pos[idx].mean(1)
         idx=idx[~((center[:,0]>-.8)&(np.abs(center[:,2]-2)>7.28)&(center[:,1]<1.1))]
+    if item['type']=='road' or (item['type'] in ('stone','trim','paint') and np.ptp(pos[:,0])>280):
+        pos[:,1]+=grade(pos)
     if item['type']=='branches':
         # Break up repeated frond silhouettes in the Y-up rest pose.
         pos[:,1]+=np.sin(pos[:,0]*2.71+pos[:,2])*np.minimum(.14,np.abs(pos[:,1])*.023)

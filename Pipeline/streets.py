@@ -4,7 +4,9 @@ def place_at(dest,x,z,a=0):
         node['m']=[cos(a),0,-sin(a),0,0,1,0,0,sin(a),0,cos(a),0,x,0,z,1]
         node['name']=''
         sections[dest].append(node)
+exec((Path(__file__).parent/'addresses.py').read_text())
 for n,l in enumerate(catalog['plan']['lots']):
+    if l.get('rebuilt'):continue
     if not l.get('roof'):continue
     start('lot_%03d'%n)
     r=random.Random(349+n*83)
@@ -102,7 +104,18 @@ for j in range(12):
     h=r.uniform(6.2,10.3) if palm else r.uniform(3.4,4.7)
     part('bark',surface='teak')
     form('755940',[(h*k/9-.19,(.19 if palm else .39)*(1.42-k*.071),(.17 if palm else .37)*(1.42-k*.071),.17*sin(.66*k),k*.041) for k in range(10)],1,9)
-    for k in range(12 if palm else 22):
+    if banyan:
+        for x,z,rise in [(-1.4,.32,1.23),(.83,1.5,1.7),(.72,-1.26,1.41),(-.63,-1.02,1.91)]:
+            form('67553e',[(-.17,.28,.29,x,z),(.19,.25,.19,x*.77,z*.77),(.6,.21,.14,x*.37,z*.46),(rise,.128,.079,.06,.16)],.8,8)
+    if palm:
+        for i in range(13):
+            y=h-.52-.061*i
+            torus('6e5636',(-.05,y,.34),(0,1,0),.171,.021,10,4)
+        for s in [-1,1]:
+            for i in range(4):
+                x=s*(.14+.11*cos(i*3.41))
+                form('696226',[(h-.77-.058*i,.064,.06,x,i*.12),(h-.63-.058*i,.114,.105,x,i*.12),(h-.48-.058*i,.061,.056,x,i*.12)],.84,8)
+    for k in range(15 if palm else 22):
         a=k*2.4+r.uniform(-.3,.3)
         length=r.uniform(1.92,3.9)
         u=Vector((cos(a),0,sin(a)))
@@ -119,6 +132,19 @@ for j in range(12):
                 point=joint.lerp(end,.26)
                 for m in range(3):
                     rod('604733',point+v*m*.08,point+v*m*.093-up*(point.y-r.uniform(.05,2.3)),.022,5)
+        if palm:
+            previous=origin
+            for leaf in range(1,10):
+                t=leaf/9
+                at=origin+(end-origin)*t-up*(2.31*t*t-1.52*t)
+                rod('838045',previous,at,.046*(1-.78*t),5)
+                previous=at
+        else:
+            # Each spray forks out of the actual limb, with a second terminal fan.
+            for sign in [-1,1]:
+                tip=end+v*sign*.74-up*.19
+                rod('5e492e',joint.lerp(end,.76),tip,.032,5)
+                rod('695538',tip,tip+u*.431-v*sign*.091,.019,5)
         part('leaves',surface='Foliage')
         for q in range(26 if palm else 52):
             col=r.choice(['576830','72783c','334923','4b6427','68773a','3c551d'])
@@ -139,7 +165,14 @@ for j in range(12):
         for item in original:
             node=dict(item)
             x,z=(88.7+(j*3+k)%7*3.3,-95+j*16+k*3.6) if k==0 else ((j-6)*19+5*k,(-.31*((j-6)*19+5*k)-23)+(1 if k==1 else -1)*24.8)
-            node['m']=[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]
+            # Hand-offset the riverside plantings, preserving access to the steps.
+            shifts=[(-1.1,1.3),(.32,-3.1),(2.15,-.4),(-.8,2.47),(-2.4,-2.1),(1.7,1.12),(-1.75,.1),(.52,-1.4),(-.78,2.66),(.88,-3.43),(-1.51,.62),(.76,-.86)]
+            x+=shifts[j][0]*(1 if k==0 else k*1.18)
+            z+=shifts[j][1]*(1 if k==0 else .73)
+            angle=j*1.421+k*1.986
+            wide=.951+.145*cos(j*8.6+k*4.)
+            tall=1.+.13*sin(j*1.7+k)
+            node['m']=[wide*cos(angle),0,-wide*sin(angle),0,0,tall,0,0,wide*sin(angle),0,wide*cos(angle),0,x,0,z,1]
             node['name']=''
             sections['city' if k else 'riverfront'].append(node)
 
@@ -225,7 +258,14 @@ for j in range(8):
         if j>=4:z=-.31*x-23.-20.67+r.uniform(-1.,1.)
         for piece in pieces:
             node=dict(piece)
-            node['m']=[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]
+            # Hand-offset the riverside plantings, preserving access to the steps.
+            shifts=[(-1.1,1.3),(.32,-3.1),(2.15,-.4),(-.8,2.47),(-2.4,-2.1),(1.7,1.12),(-1.75,.1),(.52,-1.4),(-.78,2.66),(.88,-3.43),(-1.51,.62),(.76,-.86)]
+            x+=shifts[j][0]*(1 if k==0 else k*1.18)
+            z+=shifts[j][1]*(1 if k==0 else .73)
+            angle=j*1.421+k*1.986
+            wide=.951+.145*cos(j*8.6+k*4.)
+            tall=1.+.13*sin(j*1.7+k)
+            node['m']=[wide*cos(angle),0,-wide*sin(angle),0,0,tall,0,0,wide*sin(angle),0,wide*cos(angle),0,x,0,z,1]
             node['name']=''
             sections['city'].append(node)
 

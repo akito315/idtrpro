@@ -99,13 +99,22 @@ def finish(place):
         uv=np.array(pts)[:,[0,1]]+[.5,1.]
         if kind=='surface':uv=np.array(pts)[:,[0,2]]+[.5,.5]
         data_fields=dict(pos=read('co'),normal=read('normal'),rgb=rgb,uv=uv,idx=idx)
-        if key=='chassis' and kind in ('taxi','police','truck','auto','cycle','bike'):
+        if (key in ('chassis','bumper','lamps','glass','doorL','doorR','rearL','rearR') and kind in ('taxi','police','truck','auto','cycle','bike')):
             ob.shape_key_add(name='Basis')
-            x,y,z=data_fields['pos'].T
-            for side,keyname in [(-1,'Left'),(1,'Right')]:
-                # Progressive crush at a front corner, preserved as a relative shape.
-                weight=np.clip((-z/max(abs(z))-.39)*1.84,0,1)**1.3*np.clip(.54+x*side,0,1)
-                delta=np.stack([-.102*side+.022*np.sin(29*y),.079*np.cos(14*z+x),.24+.041*np.sin(21*x)],axis=1)*weight[:,None]
+            x,y,z=np.asarray(pts).T
+            half,length={'taxi':(.89,2.14),'police':(.89,2.14),'truck':(1.09,2.81),'auto':(.75,1.35),'cycle':(.66,1.31),'bike':(.39,1.04)}[kind]
+            for zone in ('','Rear','Side'):
+              for side,label in [(-1,'Left'),(1,'Right')]:
+                keyname=zone+label
+                sign=-1 if zone=='Rear' else 1
+                flank=np.clip(side*x/half*.92+.513,0,1)
+                crush=np.clip((-sign*z/length-.29)*1.53,0,1)**1.37
+                ripple=np.sin(19*y+7*x-4*z)
+                if zone=='Side':
+                    w=flank*np.clip((side*x/half-.16)*1.29,0,1)*np.clip((1-abs(z)/length)*2.5,0,1)
+                    delta=np.stack([side*(-.189+.037*ripple),.048*np.sin(7*z),.029*ripple],axis=1)*w[:,None]
+                else:
+                    delta=np.stack([-.106*side+.024*ripple,.075*np.cos(14*z+x),sign*(.31+.043*ripple)],axis=1)*(flank*crush)[:,None]
                 bent=ob.shape_key_add(name=keyname,from_mix=False)
                 bent.data.foreach_set('co',np.asarray(p+delta[:,[0,2,1]]*[1,-1,1],'f').ravel())
                 data_fields[keyname]=delta
@@ -146,9 +155,11 @@ def seat(x,y,z,w=.51):
 def helm(x,y,z):
     rod(dark,(x,y-.25,z-.22),(x,y,z),.039)
     for i in [-1,1]:
-        rod(steel,(x,y,z),(x+i*.151,y,z),.018)
         box(black,x+i*.093,y-.461,z-.081,.089,.031,.14)
     part('steering',(x,y,z))
+    for s in [-1,1]:
+        rod(steel,(x,y,z),(x+s*.159,y,z),.018)
+    rod(black,(x,y,z),(x,y-.151,z+.056),.022)
     torus('292628',(x,y,z),(0,.37,1),.172,.018)
     cushion(dark,x,y,z,.162,.115,.069)
     part('chassis')
@@ -263,8 +274,10 @@ def trike(pedal=False):
     for s in [-1,1]:
         wheel(s*w*.877,.84,.335 if pedal else .249,.037 if pedal else .079,1 if s<0 else 2,18 if pedal else 6)
         rod(steel,(s*.06,.24,-.987),(s*.06,1.059,-.719),.025)
+        part('handle',(0,1.06,-.719))
         rod(steel,(s*.039,1.06,-.72),(s*.324,1.06,-.6),.024)
         rod(black,(s*.232,1.056,-.639),(s*.343,1.06,-.594),.031)
+        part('chassis')
         rod(black,(s*w,.48,.291),(s*w,1.812,.291),.031)
         rod(black,(s*w,.61,1.19),(s*w,1.777,1.177),.034)
         rod(steel,(s*w,.91,.259),(s*w,.91,1.17),.029)
@@ -275,7 +288,13 @@ def trike(pedal=False):
     if pedal:
         for s in [-1,1]:
             for a,b in [((0,.265,-.22),(0,.93,-.132)),((0,.255,-.208),(0,.932,-.757)),((0,.243,-.219),(s*.52,.326,.89)),((0,.84,-.72),(0,.871,-.143))]:rod('226a5d',a,b,.026)
-            box(dark,s*.18,.29+s*.106,-.26,.125,.051,.147)
+            part('crank',(0,.29,-.26))
+            rod(steel,(s*.113,.29,-.26),(s*.113,.29+s*.106,-.26),.014)
+            rod(steel,(0,.29,-.26),(s*.118,.29,-.26),.02)
+            part('pedal'+str(int(s>0)),(s*.18,.29+s*.106,-.26))
+            box(dark,s*.18,.29+s*.106,-.26,.125,.033,.106)
+            for k in [-1,1]:box(gold,s*.18,.291+s*.106,-.26+k*.053,.085,.013,.009)
+            part('chassis')
         torus(steel,(0,.28,-.219),(1,0,0),.119,.017)
         cushion(tan,0,.93,-.156,.26,.084,.377)
         cushion('992a32',0,1.81,.693,1.396,.168,1.38)
@@ -307,9 +326,11 @@ def motor():
     for s in [-1,1]:
         rod(steel,(s*.093,.32,-.796),(s*.093,1.07,-.512),.032)
         rod(steel,(s*.21,.331,-.244),(s*.21,.332,.971),.055)
+        part('handle',(0,1.084,-.515))
         rod(steel,(s*.067,1.084,-.515),(s*.401,1.059,-.423),.019)
         rod(black,(s*.258,1.068,-.455),(s*.41,1.059,-.423),.03)
         mirror(s*.413,1.242,-.461)
+        part('chassis')
         rod(dark,(s*.12,.34,.721),(s*.12,.806,.392),.027)
         box(black,s*.208,.31,.038,.148,.052,.079)
     for j in range(10):box(steel if j%2 else dark,0,.361+.029*j,-.116,.378,.027,.371)
@@ -338,6 +359,20 @@ def coach():
         box(ivory,0,1.477,s*7.,3.277,1.01,.109)
         box('8f2955',0,2.955,s*7.,3.277,.457,.109)
         box(ivory,0,2.37,s*7.,.125,1.16,.11)
+    # Cab roof, laminated windscreen, twin wipers and headcode surround.
+    for s in [-1,1]:
+        side=s*7.091
+        part('cabglass',surface='glass')
+        for t in [-1,1]:
+            glass([(t*.086,1.965,side),(t*1.51,1.965,side),(t*1.51,2.772,side),(t*.086,2.772,side)])
+        part('chassis')
+        for t in [-1,1]:
+            rod(black,(t*1.38,1.96,side),(t*.554,2.37,side+s*.043),.014)
+            rod(black,(t*.68,2.08,side+s*.055),(t*.398,2.596,side+s*.055),.022)
+            rod('332934',(t*1.28,1.579,side),(t*1.28,1.579,side+s*.12),.152,16)
+            rod(ivory,(t*1.28,1.579,side+s*.117),(t*1.28,1.579,side+s*.126),.113,16)
+        for i in range(6):box('4a4341',0,1.22+i*.08,side,.931,.026,.083)
+        box('272826',0,2.9,side,1.606,.264,.094)
     seat(.662,1.533,-6.12)
     helm(.662,1.897,-6.569)
     for i in range(6):box(steel,0,3.476,-5+2*i,1.027,.081,.822)
@@ -347,17 +382,31 @@ def watercraft(jet):
         form('d9e3df',[(.276,.709,1.71),(.433,.621,1.644),(.736,.373,.499,0,-.73)],.628)
         cushion('212a39',0,.624,.39,.637,.28,1.547)
         rod(black,(0,.578,-.57),(0,.983,-.401),.076)
+        part('handle',(0,.991,-.396))
         rod(black,(-.428,.991,-.396),(.428,.991,-.396),.034)
+        for sign in [-1,1]:
+            rod('28303c',(sign*.221,.991,-.396),(sign*.394,.991,-.396),.043)
+            rod(steel,(sign*.181,.993,-.409),(sign*.389,.971,-.482),.009)
+        part('chassis')
+        for sign in [-1,1]:
+            rod('c6b596',(sign*.59,.42,.176),(sign*.483,.397,1.388),.022)
+            rod('d34c35',(sign*.591,.341,.186),(sign*.496,.336,1.397),.017)
+        cushion('445466',0,.694,-.719,.293,.117,.341)
         for s in [-1,1]:box(black,s*.422,.426,.41,.185,.046,1.625)
     else:
         form(tan,[(-.296,.391,1.64),(.054,.719,2.431)],.88)
         for s in [-1,1]:
-            for j in range(24):
+            for j in range(12):
+                j+=12*int(s>0)
                 a=2*pi*j/24;b=a+2*pi/24
                 for k in range(6):
                     def point(t):return ((.71+k*.019)*sin(t),.068+k*.061+.195*cos(t)**6,(2.39+.053*k)*cos(t))
                     rod([tan,blue,blue,blue,ivory,tan][k],point(a),point(b),.047,8)
-            rod(steel,(s*.663,.42,.329),(s*1.085,.052,-.793),.034)
+            part('oar'+str(int(s>0)),(s*.663,.42,.329),'teak')
+            rod('8a593b',(s*.382,.667,1.076),(s*1.085,.052,-.793),.034)
+            form('97643d',[(-.071,.098,.164,s*1.127,-1.06),(.041,.092,.171,s*1.091,-.855),(.107,.032,.061,s*1.058,-.744)],.72)
+            part('chassis')
+            rod(steel,(s*.673,.358,.326),(s*.673,.486,.326),.048)
         for k in [-1.,.11,1.198]:box('996338',0,.414,k,1.382,.084,.3)
 def sheet(vertical):
     steps=17 if vertical else 1
@@ -368,6 +417,80 @@ def sheet(vertical):
                 x=u/steps-.5;y=v/steps
                 pts.append((x,y-1.,.014*sin(29*x)) if vertical else (x,0,.5-y))
             geo('ffffff',pts,[(0,1,2),(0,2,3)])
+def coachwork(model):
+    part('chassis')
+    if model in ('taxi','truck','police'):
+        truck=model=='truck'
+        police=model=='police'
+        paint='197374' if truck else ('e2e4df' if police else '2a2929')
+        # Rolled arches over actual axle centres, with inset rubber liners.
+        for sign in [-1,1]:
+            for axle in ([-1.89,1.72] if truck else [-1.31,1.28]):
+                r=.46 if truck else .314
+                w=.988 if truck else .889
+                arc=[]
+                for a in np.linspace(-.16,pi+.16,21):
+                    arc.append([(sign*(w+x),r+(r+inset)*sin(a),axle+(r+inset)*cos(a)) for x,inset in [(-.12,.029),(.005,.029),(.018,.049),(.008,.076),(-.113,.119)]])
+                shell(paint,arc,False)
+                for one,two in zip(arc,arc[1:]):rod(dark,one[1],two[1],.012,5)
+            if truck:
+                for layer,(y,col) in enumerate([(1.53,'ce5531'),(1.647,'f4bf4e'),(1.74,'1f6f84')]):
+                    for k in range(9):
+                        z=-.11+.316*k
+                        rod(col,(sign*1.026,y,z),(sign*1.026,y+.16*(-1)**k,z+.159),.017,6)
+                        rod(col,(sign*1.026,y+.16*(-1)**k,z+.159),(sign*1.026,y,z+.316),.017,6)
+                rod(steel,(sign*.829,1.64,-.135),(sign*.844,2.932,-.135),.058)
+                rod(black,(sign*.844,2.93,-.135),(sign*.844,3.014,-.027),.061)
+            else:
+                rod(steel,(sign*.871,.341,-.96),(sign*.871,.341,.921),.023)
+                rod(steel,(sign*.749,1.604,-.54),(sign*.731,1.609,1.363),.014)
+        if not truck:
+            # Tapered boot lip, sculpted hood with raised flanks and chrome nose.
+            form(paint,[(.915,.803,.426,0,-1.57),(.963,.75,.384,0,-1.54),(.991,.582,.302,0,-1.461)],.44,32)
+            form(paint,[(.92,.81,.226,0,1.818),(1.028,.77,.218,0,1.821),(1.051,.689,.179,0,1.813)],.48)
+            cushion(steel,0,.941,-1.975,.831,.036,.037)
+            if police:
+                rod(black,(-.66,1.58,.931),(-.68,2.072,1.204),.009)
+            else:
+                for z in [-.243,.308,.854]:
+                    rod(steel,(-.672,1.683,z),(.672,1.683,z),.016)
+                    for s in [-1,1]:rod(black,(s*.62,1.603,z),(s*.62,1.73,z),.014)
+                for s in [-1,1]:rod(steel,(s*.62,1.73,-.25),(s*.62,1.73,.87),.016)
+    if model in ('auto','cycle'):
+        # The canopy is a rolled canvas over sprung metal bows, scalloped valance at the back.
+        c='9a343c' if model=='cycle' else '282629'
+        z0=.19 if model=='cycle' else -.92
+        z1=1.286
+        w=.689 if model=='cycle' else .756
+        arch=[]
+        for u in [0,.04,.29,.58,.91,.98,1]:
+            line=[(t*w*(1-.048*(u-.5)**2),1.797+.164*(1-t**4)+.047*sin(pi*u),z0+u*(z1-z0)) for t in np.linspace(-1,1,17)]
+            arch.append(line)
+            for a,b in zip(line,line[1:]):rod(dark,a,b,.009,6)
+        shell(c,[line+[(x,y-.018,z) for x,y,z in line[::-1]] for line in arch],False)
+        for i in range(16):
+            a,b=arch[-1][i:i+2]
+            geo(gold if i%2 else c,[a,b,((a[0]+b[0])*.5,a[1]-.113,z1+.01)],[(0,1,2)])
+        if model=='auto':
+            for x in [-.53,-.464,-.39,.39,.464,.53]:
+                rod(steel,(x,1.019,-1.105),(x-.056,1.064,-.968),.007)
+            cushion('675846',-.513,.92,-.807,.191,.193,.17)
+            box('c3c5a8',-.513,.945,-.714,.159,.056,.01)
+    if model=='bike':
+        for z in [-.798,.777]:
+            arc=[]
+            for a in np.linspace(.13 if z<0 else .88,2.927,18):
+                arc.append([(x,.328+(.357+y)*sin(a),z+(.357+y)*cos(a)) for x,y in [(-.094,0),(-.071,.029),(0,.041),(.071,.029),(.094,0),(0,.022)]])
+            shell('762c21',arc)
+        part('kit')
+        for s in [-1,1]:
+            cushion('584234',s*.326,.606,.591,.26,.386,.517)
+            cushion('372d29',s*.326,.77,.591,.266,.089,.529)
+            for t in [-1,1]:
+                box(black,s*.455,.58,.591+t*.151,.027,.301,.056)
+                box(steel,s*.471,.617,.591+t*.151,.015,.047,.063)
+    part('chassis')
+
 for i,name in enumerate(['taxi','truck','auto','bike','cycle','police','coach','jet','boat','unit','pole','orb','cloth','surface','wave']):
     start(name)
     if name in ('taxi','truck','police'):van(name=='truck',name=='police')
@@ -375,6 +498,8 @@ for i,name in enumerate(['taxi','truck','auto','bike','cycle','police','coach','
     if name=='bike':motor()
     if name=='coach':coach()
     if name in ('jet','boat'):watercraft(name=='jet')
+    if name in ('taxi','truck','police','bike','auto','cycle'):
+        coachwork(name)
     if name=='unit':box('ffffff',0,0,0,1,1,1)
     if name=='pole':rod('ffffff',(0,-.5,0),(0,.5,0),1,16)
     if name=='orb':form('ffffff',[(sin(k*pi/10),max(.005,cos(k*pi/10)),max(.005,cos(k*pi/10))) for k in range(-5,6)],1.,12)

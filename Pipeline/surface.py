@@ -38,6 +38,7 @@ class Draper:
    if role!=0:mix*=.34 if role in (1,2,3,4,6,22,23,24,25,26,27) else 0.
    skin=np.where((tags=='hair')|(tags=='lock'),-1.,skin)
    skin[tags=='eye']=2.
+   skin[np.isin(tags,['lip','chin','mouth','tong'])]=.89
    skin[(tags=='lower')|(tags=='upper')]=.87
    if role in [24,26]:mix*=ease((y-.063)*78)
    if role in (2,3,11,13,15,17,19,21,22,25,27):

@@ -22,6 +22,15 @@ def controls(key,p,tags):
         out[eye,3]=-2.-np.clip(1.-(abs(x[eye])-.032)**2/.00016,0,1)
         lip=front*bell(0,.081,.031,.014)
         out[:,3]=np.where(lip>.01,-4.-lip,out[:,3])
+        for tag,weight in [('mouth',(np.arange(len(p))//33)%3*.5),('tooth',.24),('tong',.74),('lip',0.),('chin',.97)]:
+            mask=tags==tag
+            if not mask.any():continue
+            extent=np.clip(1.-(x[mask]/.023)**2,0,1)
+            if tag=='mouth':
+                rows=np.flatnonzero(mask)
+                weight=((rows-rows[0])//33)*.5
+            out[mask,3]=-4.-extent*weight
+            out[mask,1]=.0049*(1.-extent)
     if key=='hem':
         out[:,3]=np.clip(-y*1.28,0,1)**1.4
     if key=='chest':

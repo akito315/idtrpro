@@ -111,11 +111,21 @@ def plant(clips):
                 thigh=hip@Euler(row[12+i*3],'YXZ').to_quaternion()
                 shin=thigh@Euler(row[13+i*3],'YXZ').to_quaternion()
                 end=hip@Vector((s*.081,.939,0))+thigh@Vector((s*.037,-.415,0))+shin@Vector((s*.026,-.415,0))
-                sample.append(end.y-.109)
+                sole=shin@Euler(row[14+i*3],'YXZ').to_quaternion()
+                heel=end+sole@Vector((0,-.109,.053))
+                toe=end+sole@Vector((0,-.097,-.164))
+                sample.append([min(heel.y,toe.y),end.z,end.x])
             feet.append(sample)
-        height=np.array(feet)
+        trace=np.asarray(feet)
+        height=trace[:,:,0]
+        # A forward swing just above the surface must not latch on as a step.
+        vel=(np.roll(trace,-1,axis=0)-np.roll(trace,1,axis=0))*.5
+        swing=np.maximum(-vel[:,:,1],0)+abs(vel[:,:,2])*.6
+
         dy=np.clip(-height.min(axis=1),-.12,.03)
         weights=np.clip(1-(height+dy[:,None])/(.064 if run else .045),0,1)
+        weights*=1.-.92*np.clip((swing-.008)/.045,0,1)
+        weights=.66*weights+.17*(np.roll(weights,1,axis=0)+np.roll(weights,-1,axis=0))
         for j,row in enumerate(frames):
             row[0]=row[0]*.28+float(dy[j])*.72
         curves[name]=(weights**2*(3-2*weights)).round(4).tolist()

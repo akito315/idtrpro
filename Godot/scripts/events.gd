@@ -178,7 +178,7 @@ func spawn(o,z):
  o.dx=randf_range(1.,3.)*[-1.,1.].pick_random() if o.kind!="truck" else 0.
  o.stop=randf_range(1.,3.1)
 
-func leave():
+func leave(retrying=false):
  var train=g.job==2 and mode==0
  var win=d.won
  if mode==4:
@@ -201,7 +201,7 @@ func leave():
  g.change_time(previous)
  g.update_city()
  g.follow(0)
- if train:
+ if train and not retrying:
   if win:g.advance()
   else:g.end_task(false,"列車挑戰失敗")
 
@@ -272,8 +272,8 @@ func press(k):
   if k in [KEY_ENTER,KEY_SPACE,KEY_Q]:leave()
   elif k==KEY_R:
    var id=mode
-   leave()
-   g.activate(id)
+   leave(true)
+   start(id)
   return
  if k==KEY_Q:leave();return
  match mode:

@@ -1,13 +1,17 @@
-# 印度旅行模擬器　0.9.0
+# 印度旅行模擬器　0.10.0
 
-[**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.9.0/India-Travel-Simulator-v0.9.0-Windows-x64.zip)　·　[SHA-256](Docs/SHA256SUMS-v0.9.0.txt)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.9.0)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
+[**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.10.0/India-Travel-Simulator-v0.10.0-Windows-x64.zip)　·　[SHA-256](Docs/SHA256SUMS-v0.10.0.txt)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.10.0)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
 
 將 ZIP 全部解壓，保留 `IndiaTravelSimulator.exe` 同 `IndiaTravelSimulator.pck` 喺同一個資料夾，雙擊 EXE。免費單機原型，遊玩毋須安裝引擎。使用 Godot 4.7.2 嘅 OpenGL 兼容渲染器。程式未作 Windows 數碼簽署。
 
-## v0.9.0 街坊與工場預覽版
+## v0.10.0 橋底與街舖預覽版
 
 你扮演一名未命名嘅美國觀光客，由達拉維行入市集，坐的士去 BKC，或者去 Sion 站搭夜車到瓦拉納西。地圖以真實地名為靈感，路程、人物同污染等遊戲設定均屬虛構。
 
+- **街舖同商廈**　9 間街舖同 14 個辦公樓大堂可以行入去。喺店員或大堂職員身邊按 I，幫佢哋搵香料、色辦、紙品、包裹或茶點。
+- **路線選擇**　臨時男主角、全城逃走中、市集速遞同環城挑戰過第一站後，可按 Y 轉線、X 留喺原定路線。《最後一卷》嘅跑酷結算按 R 重玩，保留故事進度。
+- **過橋**　米提河八段道路抬高。行人同車行上面，游水或開船可以從河道進入橋底。落雨淋濕唔會當作由水中上岸。
+- **TEST MODE**　由 J → 設定切換。開啟時另起一個臨時場景，再次切換返回原本嘅世界。兩個場景會另外佔用記憶體。
 - **街坊委託**　行近路人按 I 接單，跟金線買嘢再返去交收。有人受傷可以安排急救，遇到司機落車追你亦可以賠償和解。
 - **12 間工場**　探索後地圖會顯示青色方框。步行入去按 I 飲茶休息，駕車喺門外停低按 I 維修。翻車按 Backspace 扶正。
 - **自由探索**　行落米提河或恒河游水，Shift 加速。探索後地圖藍點係船位，行近按 F 上落船。
