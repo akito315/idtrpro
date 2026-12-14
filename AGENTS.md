@@ -16,3 +16,4 @@
 - v0.9.0 已改動六項 REVIEW，已匯出但未遊玩驗收。留意工場同車輛分件跟 Blender 匯出，重建時按 cast → district → workshop（包含 streets）→ pack 次序。下一輪仍然等玩家叫 GEN。
 
 - v0.10.0 已更新並匯出，未試玩或驗收。角色由 cast 匯入 outfitter，街景由 workshop 匯入 streets 同 addresses。保留原始地段順序同橋面資料。下輪等玩家叫 GEN。
+- v0.11.0 已匯出，只核對主角平地步行。詳見 Docs/Walk-0.11、Docs/CHECKLIST.md 同 Docs/NEXT.md。保留 Blender → 整合 → Godot 次序，唔好重新加返人同車底嘅透明接地平面。等玩家叫 GEN 再開下一輪。

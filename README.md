@@ -1,13 +1,19 @@
-# 印度旅行模擬器　0.10.0
+# 印度旅行模擬器　0.11.0
 
-[**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.10.0/India-Travel-Simulator-v0.10.0-Windows-x64.zip)　·　[SHA-256](Docs/SHA256SUMS-v0.10.0.txt)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.10.0)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
+[**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.11.0/India-Travel-Simulator-v0.11.0-Windows-x64.zip)　·　[SHA-256](Docs/SHA256SUMS-v0.11.0.txt)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.11.0)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
 
 將 ZIP 全部解壓，保留 `IndiaTravelSimulator.exe` 同 `IndiaTravelSimulator.pck` 喺同一個資料夾，雙擊 EXE。免費單機原型，遊玩毋須安裝引擎。使用 Godot 4.7.2 嘅 OpenGL 兼容渲染器。程式未作 Windows 數碼簽署。
 
-## v0.10.0 橋底與街舖預覽版
+## v0.11.0 街坊放映會預覽版
 
 你扮演一名未命名嘅美國觀光客，由達拉維行入市集，坐的士去 BKC，或者去 Sion 站搭夜車到瓦拉納西。地圖以真實地名為靈感，路程、人物同污染等遊戲設定均屬虛構。
 
+[睇主角行路慢鏡、96 張正側面逐格圖、動作同劇情比較](Docs/Walk-0.11/README.md)　·　[今版採用嘅免費素材](Docs/Credits-0.11.txt)
+
+- **街坊放映會**　J 揀《一滴不漏》。送咖哩途中按 X 經工場沖菲林，下一場拍戲多 18 秒。加演會改變交卷位置。之後公開放映定獨家買斷，會影響追逐路線。七段行程可以分開玩。
+- **步行同水面**　按移動距離同步步幅。行入河先涉水，深水自動游，放開方向鍵踩水，Shift 加速。跳水同離船共用水深判斷。
+- **駕駛**　Ctrl 手煞，去 J → 設定改。手掣左搖桿扭軚，RT 油門，LT 煞車同倒車，B 手煞，撳左搖桿響號。小遊戲 A 動作，LB / RB 交替划水，左搖桿轉向，方向鍵跳舞。
+- **街市**　茶檔、街舖、工場同部分大堂加入經 Blender 整理嘅 Poly Haven 物件，茶檔按 T 買茶。
 - **街舖同商廈**　9 間街舖同 14 個辦公樓大堂可以行入去。喺店員或大堂職員身邊按 I，幫佢哋搵香料、色辦、紙品、包裹或茶點。
 - **路線選擇**　臨時男主角、全城逃走中、市集速遞同環城挑戰過第一站後，可按 Y 轉線、X 留喺原定路線。《最後一卷》嘅跑酷結算按 R 重玩，保留故事進度。
 - **過橋**　米提河八段道路抬高。行人同車行上面，游水或開船可以從河道進入橋底。落雨淋濕唔會當作由水中上岸。
@@ -18,7 +24,7 @@
 - **街頭交通**　K 截有空位嘅的士、嘟嘟車或人力車，行近上車，再按 K 要求停車。F 可以自己駕駛，C 轉車內視角。雨天煞車距離增加。
 - **互動**　司機可能落車追逐，Z 格擋，2 還擊。上車後按 U 改裝。通緝上限三碟咖哩飯。
 - **任務**　按 J 揀行程。咖哩外送到市集時按 Y 趕路，或者 X 加保溫袋。的士接客及送達前要停低。乘客會要求繞路買茶，急煞、碰撞同側傾會影響舒適度。地圖、小遊戲成績同收藏保存在本機。
-- **製作進度**　已完成 Windows 匯出，未試玩。角色、載具物理同城市仍然係開發中版本。細節見[本輪記錄與限制](Docs/CHECKLIST.md)及[待整清單](Docs/NEXT.md)。
+- **製作進度**　已完成 Windows 匯出，只有主角平地步行喺 Linux 做過逐格檢查。Windows 未試玩，白塊移除效果同游泳未實機確認。角色、載具物理同城市仍然係開發中版本。細節見[本輪記錄與限制](Docs/CHECKLIST.md)及[待整清單](Docs/NEXT.md)。
 
 ## 開始玩
 

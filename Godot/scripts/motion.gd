@@ -13,7 +13,8 @@ static func setup(info):
   for row in clip:
    for i in joints.size():
     var r=row[i+1]
-    row[i+1]=Quaternion.from_euler(Vector3(r[0],r[1],r[2]))
+    # Blender intrinsic YXZ is composed Z * X * Y in the export basis.
+    row[i+1]=(Quaternion(Vector3.BACK,r[2])*Quaternion(Vector3.RIGHT,r[0])*Quaternion(Vector3.UP,r[1])).normalized()
 static func pose(person,t,power=1.,style="walk",phase=0.):
  var id=person.get_meta("cast",0)
  var pace=[1.,.92,.83,1.15,1.06,1.01,.72,1.17,1.09,.91,1.,1.04,.9,.98,.85,.81,1.09,.9,1.01,1.15,.95,.97,.77,1.03,1.13,.96,1.04,1.07][id]
@@ -31,7 +32,14 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
    elif power<1.:
     blend=power
     low="idle"
- elif style in ["swim","jump","fall","recover","eat","smoke","shield"]:u=phase
+ elif style=="swim":
+  u=phase
+  low="tread"
+  blend=clampf(power,0.,1.)
+ elif style in ["drive","passenger","board","alight","tread","bank","jump","fall","recover","eat","smoke","shield"]:u=phase
+ elif style=="repair":u=t/5.17
+ elif style=="carry":u=clampf((1.72-maxf(0.,person.get_meta("rig").get("talk_until",t)-t))/1.72,0.,.999)
+ elif style=="dance_break":u=t
  elif style in ["dance","counter","evade"]:u=t*.5
  var b=person.get_meta("rig")
  var sample=fposmod(u,1.)*47.
@@ -41,13 +49,25 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
  var first=take[j]
  var second=take[j+1]
  var base=clips.get(low+"_"+str(id),clips[low])[j] if low!="" else null
+ var mixpart=part
+ var mixend=clips.get(low+"_"+str(id),clips[low])[j+1] if low!="" else null
+ if low=="tread":
+  var rest=fposmod(t*.30,1.)*47.
+  base=clips.tread[int(rest)]
+  mixend=clips.tread[int(rest)+1]
+  mixpart=rest-int(rest)
  var bob=lerpf(first[0],second[0],part)
- b.body.position.y=lerpf(base[0],bob,blend) if base!=null else bob
+ b.body.position.y=lerpf(lerpf(base[0],mixend[0],mixpart),bob,blend) if base!=null else bob
  for i in joints.size():
   var node=b[joints[i]]
   var q=first[i+1].slerp(second[i+1],part)
-  if base!=null:q=base[i+1].slerp(q,blend)
+  if base!=null:q=base[i+1].slerp(mixend[i+1],mixpart).slerp(q,blend)
   node.quaternion=q
+ if style=="swim":
+  var swing=b.get("swim_turn",0.)
+  b.chest.rotation.y+=swing*.32
+  b.neck.rotation.y+=swing*.24
+  b.chest.rotation.z+=swing*.16*blend
  if style in ["walk","idle","run"]:
   if id==6:
    b.chest.rotation.x-=.35
@@ -87,7 +107,7 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
   if b.has(k):b[k].visible=style==k
  var curve=style+"_"+str(id)
  if not contacts.has(curve):curve=style
- if contacts.has(curve) and person.is_inside_tree():
+ if contacts.has(curve) and person.is_inside_tree() and not b.get("wading",false):
   plant(b,contacts[curve],j,part,t,style)
  else:b.erase("pins")
  if style in ["phone","eat","smoke"]:
@@ -100,7 +120,6 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
   if side==0 and style in ["phone","eat","smoke"]:flex=.65
   grip(b,side,flex)
  performance(person,b,id,style,t)
- b.contact.visible=style not in ["swim","hang","jump","seat"]
  b.skeleton.set_bone_pose_position(1,b.body.position)
  for i in joints.size():b.skeleton.set_bone_pose_rotation(b.bindings[i],b[joints[i]].quaternion)
 
@@ -196,6 +215,13 @@ static func plant(b,track,index,fraction,clock,style):
   var foot=b["ankle"+k]
   var support=lerpf(track[index][side],track[index+1][side],fraction)
   var world=foot.global_position
+  if style=="walk" and b.root.get_parent().get_meta("cast",0)==0:
+   # The Blender walk already contains a heel-to-toe roll on level ground.
+   var v=Vector2(world.x,world.z)
+   var height=b.floor_sample.call(v)
+   if absf(height-b.root.global_position.y)<.003:
+    b.pins[side]=null
+    continue
   if support<.29:b.pins[side]=null
   if b.pins[side]==null and support>.46:b.pins[side]=world
   if b.pins[side]==null:continue

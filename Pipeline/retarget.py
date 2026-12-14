@@ -36,6 +36,10 @@ def fit(clips,path):
                 start,end=pair
                 return np.linalg.norm(feature[start-1:start+2]-feature[end-1:end+2])*.34-(np.ptp(signal[start:end])*.44+signal[(start+(end-start)//4)]*.44)
             a,b=min(((i,i+k) for k in range(lo,hi) for i in range(15,len(data)-k-2)),key=score)
+            if source=='walk':
+                # The traveller moves towards camera. Past frame 65 the soles
+                # leave the image. Retain a full stride with visible landmarks.
+                a,b=32,60
         elif source=='jump':a,b=47,132
         elif source=='fall':a,b=61,119
         elif kind in ('spar','counter'):a,b=16,min(b,82)

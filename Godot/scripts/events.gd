@@ -50,6 +50,9 @@ func start(id):
  root=Node3D.new()
  g.add_child(root)
  d={"x":0.,"time":0.,"v":0.,"dist":0.,"jump":0.,"lane":-1,"life":100.,"stamina":100.,"load":0.,"delay":0.,"bar":.5,"sign":0.,"status":"","score":0,"n":0,"side":1,"last":-2.,"hit":0.,"horn":0.,"plates":0,"end":false,"won":false}
+ d.turn=0.
+ d.streak=0
+ d.stroke=0.
  g.change_time(mode==4)
  if mode!=4:
   for lamp in g.lamps:lamp.visible=false
@@ -286,6 +289,7 @@ func press(k):
   1:
    if d.delay>0:return
    if k==KEY_W:
+    d.streak=0
     g.pay(35)
     d.load=maxf(0,d.load-32)
     d.life=minf(100,d.life+6)
@@ -301,8 +305,12 @@ func press(k):
     d.life=minf(100,d.life+(6 if ok else -22))
     d.n+=1
     d.delay=.71
+    d.streak=d.streak+1 if ok else 0
     d.score+=125 if ok else 25
-    flash("好味道！" if ok else "太急　腸胃 +%d"%(24+spice))
+    if d.streak>=3:
+     d.load=maxf(0.,d.load-9.)
+     flash("連續 %d 口啱拍　腸胃 −9"%d.streak)
+    else:flash("好味道！" if ok else "太急　腸胃 +%d"%(24+spice))
     if d.load>=100 or d.life<=0:finish(false,"腸胃超出負荷")
     elif d.n==8:finish(true,"八款小食完成")
   2:
@@ -353,7 +361,24 @@ func tick(dt):
    var roof=1.-abs(d.x)
    hero.position=Vector3(d.x*1.926,1.03+2.44*roof+sin(d.jump*PI/.74)*1.23,0)
    hero.rotation.y=d.x*PI*.5
-   Motion.pose(hero,d.time,1.3,"hang" if roof<.5 else "walk",d.time*10)
+   if d.jump>0.:Motion.pose(hero,d.time,1.,"jump",clampf(1.-d.jump/.74,0.,.999))
+   else:Motion.pose(hero,d.time,1.3,"hang" if roof<.5 else "walk",d.time*10)
+   var nearest=INF
+   var danger=0
+   var low_gate=false
+   for gate in objects:
+    if gate.done:continue
+    var gap=gate.z-d.dist
+    if gap>nearest:continue
+    if gap<nearest:
+     nearest=gap
+     danger=0
+    danger|=1<<(gate.x+1)
+    low_gate=gate.low
+   d.advice=""
+   if nearest<d.v*1.43:
+    var open_lane=["左邊","車頂","右邊"][[6,5,3].find(danger)]
+    d.advice="前面低欄　跳起或轉去"+open_lane if low_gate else "安全位置　"+open_lane
    g.cam.look_at_from_position(Vector3(d.x*2.78,6.17,6.2),Vector3(d.x,3.37,-3.22))
    if d.dist>=500:finish(true,"列車抵站")
   1:
@@ -371,10 +396,15 @@ func tick(dt):
    if swim:
     d.v=move_toward(d.v,0,dt*1.71)
     d.stamina=minf(100,d.stamina+dt*1.5)
-    d.x+=dt*3.6*(int(g.key(KEY_RIGHT))-int(g.key(KEY_LEFT)))*(1 if d.hit<0 else -.72)
+    var steer=int(g.key(KEY_RIGHT))-int(g.key(KEY_LEFT))
+    var device=g.pad()
+    var analog=Input.get_joy_axis(device,JOY_AXIS_LEFT_X) if device>=0 else 0.
+    d.turn=(analog if steer==0 and absf(analog)>.18 else steer)*(1 if d.hit<0 else -.72)
+    d.x+=dt*3.6*d.turn
    else:
-    d.v=move_toward(d.v,16 if axis.y<0 else (0 if axis.y>0 else 7),dt*8.4)
-    d.x+=axis.x*dt*7.6
+    d.v=move_toward(d.v,7.-axis.y*(9. if axis.y<0 else 7.),dt*8.4)
+    d.turn=lerpf(d.turn,float(axis.x),1.-exp(-dt*5.6))
+    d.x+=d.turn*dt*(1.8+.405*d.v)
    d.x=clampf(d.x,-9,9)
    if swim:
     d.x+=dt*.42*sin(.26*d.dist+.4)
@@ -401,17 +431,24 @@ func tick(dt):
      flash("暈眩　方向倒轉")
    hero.position=Vector3(d.x,.047+.05*sin(d.time*5),0)
    if swim:
-    if int(d.time*1.5)!=int((d.time-dt)*1.5):g.music.fx("wash")
-    Motion.pose(hero,d.time,1.,"swim",d.dist*.42)
-    rival.position=Vector3(5.,.066,clampf(d.dist-d.time*2.62,-18.,6.))
+    var before=d.stroke
+    d.stroke+=dt*(.48+d.v*.23)
+    if int(2.*d.stroke)!=int(2.*before) and d.v>.7:g.music.fx("wash")
+    var effort=smoothstep(.1,1.48,d.v)
+    hero.get_meta("rig").swim_turn=d.turn*.56
+    Motion.pose(hero,d.time,effort,"swim",d.stroke)
+    hero.position-=hero.get_meta("rig").body.transform*Vector3(0.,lerpf(1.37,1.15,effort),0.)
+    rival.position=Vector3(5.,.02,clampf(d.dist-d.time*2.62,-18.,6.))
     Motion.pose(rival,d.time,1.,"swim",d.time*1.03)
+    rival.position-=rival.get_meta("rig").body.transform*Vector3(0.,1.15,0.)
    else:
     scene.position=hero.position
-    scene.rotation.z=-axis.x*.15
+    scene.rotation.z=-d.turn*.26
+    scene.rotation.y=-d.turn*.18
     scene.rotation.x=.035*sin(d.time*5.4)
     hero.position=scene.to_global(Fleet.anchor(hero,5))
     hero.rotation=scene.rotation
-    Fleet.sit(hero,5,d.time,axis.x*.38)
+    Fleet.sit(hero,5,d.time,d.turn*.38)
     for j in g.wake.size():
      var u=fposmod(d.time*2.+j*.25,1.)
      var r=g.wake[j]
@@ -439,7 +476,8 @@ func tick(dt):
     m.position=g.a.at(g.p+Vector2(-.95 if i==0 else .95,0))
     m.rotation.y=PI+(.31 if i==0 else -.31)
     var move="dance" if active else ("cheer" if combo>2 else "idle")
-    Motion.pose(m,beat,0.,move)
+    if active and ((i==0 and combo>=2) or (i==1 and phrase%2==1)):move="dance_break"
+    Motion.pose(m,beat*.5 if move=="dance_break" else beat,0.,move)
     if active:
      var accent=sin(beat*PI*2.)
      m.position.y+=maxf(0.,accent)*.044
@@ -447,8 +485,9 @@ func tick(dt):
    for i in crowd.size():Motion.pose(crowd[i],beat+i*.07,0.,"dance" if phrase>=3 or combo>1 else "walk")
    g.cam.look_at_from_position(g.a.at(g.p+Vector2(.36*sin(d.time),4.55),1.38),g.a.at(g.p,1.02))
   5:
-   d.v=move_toward(d.v,25 if axis.y<0 else (7 if axis.y>0 else 14),dt*7)
-   d.x=clampf(d.x+axis.x*dt*7.76,-6.39,6.39)
+   d.v=move_toward(d.v,14.-axis.y*(11. if axis.y<0 else 7.),dt*(10. if axis.y>0 else 7.))
+   d.turn=move_toward(d.turn,axis.x,dt*6.7)
+   d.x=clampf(d.x+d.turn*dt*7.76,-6.39,6.39)
    d.dist+=d.v*dt
    d.horn-=dt
    for i in pieces.size():pieces[i].position.z=12-fposmod(i*22-d.dist,154)
@@ -457,15 +496,19 @@ func tick(dt):
     o.duck-=dt
     o.stop-=dt
     if o.kind=="cow" and o.stop<0:o.dx=0.
-    o.x+=dt*(o.dx if o.duck<=0 else 6.*sign(o.x-d.x+.001))
+    var lateral=o.dx if o.duck<=0 else 6.*sign(o.x-d.x+.001)
+    var previous_x=o.x
+    o.x+=dt*lateral
     if absf(o.x)>6.46:
      o.x=clampf(o.x,-6.45,6.45)
      o.dx*=-1
     o.ob.position=Vector3(o.x,0,-o.z)
     if o.kind in ["bike","truck"]:Fleet.wheels(o.ob,3 if o.kind=="bike" else 2,d.time*o.v*3.,o.dx*.064)
     if o.kind.begins_with("man"):
-     Motion.pose(o.ob,d.time,1.,"walk",d.time*6)
-     o.ob.rotation.y=-sign(o.dx)*PI*.5
+     var sprint=o.duck>0.
+     o.phase=o.get("phase",0.)+TAU*absf(o.x-previous_x)/(2.94 if sprint else 1.32)
+     Motion.pose(o.ob,d.time,2. if sprint else 1.,"walk",o.phase)
+     o.ob.rotation.y=-sign(lateral)*PI*.5
     var gap=absf(o.x-d.x)
     var hit=2.05 if o.kind=="truck" else (1.53 if o.kind=="cow" else 1.04)
     if not o.pass and o.z<1.64 and gap<hit:
@@ -489,10 +532,11 @@ func tick(dt):
      waves[i].position=Vector3(d.x,1.24,-2.-s*13.)
      waves[i].scale=Vector3.ONE*(.67+s*2.8)
      waves[i].rotation.x=1.51
-   Fleet.sit(d.rider,0,d.time,axis.x*.31)
-   Fleet.wheels(hero,0,d.dist/.249,axis.x*.31)
+   Fleet.sit(d.rider,0,d.time,d.turn*.31)
+   Fleet.wheels(hero,0,d.dist/.249,d.turn*.31)
    hero.position.x=d.x
-   hero.rotation.z=-axis.x*.11
+   hero.rotation.z=-d.turn*(.05+.003*d.v)
+   hero.rotation.y=-d.turn*.136
    g.cam.look_at_from_position(Vector3(d.x*.84,4.2,6.3),Vector3(d.x,.65,-6))
    if d.life<=0 or d.plates>=3:finish(false,"突圍結束")
    if d.time>=60 and d.score>=500:finish(true,"三枚獎章達成")

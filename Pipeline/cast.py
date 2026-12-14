@@ -600,6 +600,8 @@ order=['body','chest','neck','bag','hem']+[s+str(i) for pair in [('arm','elbow',
 info['order']=order
 fit(info['clips'],dest.parent/'captures.json')
 info['contacts']=plant(info['clips'])
+from locomotion import bake
+bake(info['clips'],info['contacts'])
 actions=[]
 for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
  id=role if role<14 else [8,2,5,13,10,11,4,2,2,12,4,11,8,12][role-14]

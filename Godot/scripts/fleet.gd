@@ -25,9 +25,14 @@ static func setup(info):
    if node.id<0:points[node.name]=Vector3(node.m[12],node.m[13],node.m[14])
   sockets[i]=points
 
-static func sit(person,i,t,steer=0.,pedal=0.,guest=false,amount=1.):
- Motion.pose(person,t,0.,"seat")
+static func sit(person,i,t,steer=0.,pedal=0.,guest=false,amount=1.,leaving=false,pressure=0.):
+ var transient=amount<.999 or leaving
+ var style=("alight" if leaving else "board") if transient else ("passenger" if guest else "drive")
+ var phase=clampf(1.-amount if leaving else amount,0.,.999) if transient else fposmod(t*.53,1.)
+ Motion.pose(person,t,1.,style,phase)
  var b=person.get_meta("rig")
+ var performance=[]
+ for joint in Motion.joints:performance.append(b[joint].quaternion)
  b.body.position.y=0.
  var riding=i in [3,4,5] and not guest
  b.chest.rotation=Vector3(-.26 if riding else -.054,steer*.088,-steer*.072)
@@ -56,16 +61,27 @@ static func sit(person,i,t,steer=0.,pedal=0.,guest=false,amount=1.):
     var hub=Vector3(s*.663,.42,.329)
     hand=hub+Vector3(-s*.138,.118,.336).rotated(Vector3.UP,s*steer)-anchor(person,i)
    else:hand.z+=s*steer*.26
+   if i in [1,2] and side==1:
+    shoe+=Vector3(-.129 if pressure<0 else 0.,-.033*absf(pressure),-.047*absf(pressure))
    if i==4:shoe+=Vector3(0,s*.106,0).rotated(Vector3.RIGHT,pedal)
    Motion.grip(b,side,amount*.79)
    var aim=hand/b.root.scale+Vector3(0.,-.036,.073)
    var local=b.chest.transform.affine_inverse()*(b.body.transform.affine_inverse()*aim)
    Motion.reach(b["arm"+n],b["elbow"+n],b["wrist"+n],local,Vector3(s*.37,-1.,.36),.98)
    Motion.reach(b["leg"+n],b["knee"+n],b["ankle"+n],b.body.transform.affine_inverse()*(shoe/b.root.scale+Vector3(0.,.097,.082)),Vector3(s*.22,.24,-1.),.93)
- Motion.cloth(b)
+ if transient:
+  var swing=sin(PI*amount)
+  b.chest.rotation.y+=(.44 if guest else -.44)*swing
+  b.chest.rotation.x-=.28*swing
+  b.neck.rotation.y+=(-.42 if leaving else .25)*swing
  for j in Motion.joints.size():
-  var q=b[Motion.joints[j]].quaternion
-  b.skeleton.set_bone_pose_rotation(b.bindings[j],Quaternion.IDENTITY.slerp(q,amount))
+  var node=b[Motion.joints[j]]
+  var w=smoothstep(.32,.97,amount) if transient else 1.
+  if j in [1,2]:w*=.64
+  if guest and j in [5,6,7,8,9,10]:w*=.28
+  node.quaternion=performance[j].slerp(node.quaternion,w)
+  b.skeleton.set_bone_pose_rotation(b.bindings[j],node.quaternion)
+ Motion.cloth(b)
  b.skeleton.set_bone_pose_position(1,Vector3.ZERO)
 
 static func occupant(a,ob,i,role=-1,guest=false):
@@ -97,6 +113,9 @@ static func init_car(g,d):
  d.spin=0.
  d.crank=0.
  d.force=0.
+ d.handbrake=false
+ d.throttle=0.
+ d.reverse_delay=0.
  d.modified=false
  d.pivoting=false
  if r.has('kit'):r.kit.visible=false
@@ -115,13 +134,6 @@ static func init_car(g,d):
  d.nose=0.
  d.tip=0.
  d.route=d.target
- var contact=MeshInstance3D.new()
- contact.mesh=g.a.contact
- contact.cast_shadow=0
- contact.scale=Vector3(TRACK[i]*1.57,1.,LENGTH[i]*2.57)
- contact.position.y=.044
- contact.visibility_range_end=42.
- d.ob.add_child(contact)
  if i!=4:
   var beam=SpotLight3D.new()
   beam.light_color=Color("ffe6bb")
@@ -266,7 +278,13 @@ static func suspend(g,d,dt,accel,lateral,modded):
    var powered=2. if i!=3 else 1.
    var torque=0.
    if d==g.street.driver and d.overturned==0.:
-    if d.braking:torque=d.force*radius/count
+    if d.handbrake:
+     var rears=1 if i==3 else 2
+     if j>=count-rears:torque=d.force*radius/rears
+    elif d.braking:
+     var lock_ratio=1.-absf(wheel.omega*radius)/maxf(.1,absf(surface_speed))
+     var relief=.38 if i in [1,2] and absf(surface_speed)>3. and lock_ratio>.19 else 1.
+     torque=d.force*radius*relief/count
     elif driven:torque=d.force*radius/powered
    var free=wheel.omega+step*torque/inertia
    var slip=free*radius-surface_speed

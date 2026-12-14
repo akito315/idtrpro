@@ -100,7 +100,7 @@ func _init(game):
   var loc=Vector2(shop[0],shop[1])+Vector2(.65,-shop[3]+1.48).rotated(-shop[2])
   ob.position=g.a.at(loc)
   ob.rotation.y=shop[2]+PI
-  resident(ob,"stretch" if int(shop[4])%2 else "phone")
+  resident(ob,"repair" if int(shop[4])%2 else "phone")
   var lamp=OmniLight3D.new()
   g.city.add_child(lamp)
   lamp.position=g.a.at(Vector2(shop[0],shop[1]),2.95)
@@ -118,6 +118,7 @@ func _init(game):
   actor.position=g.a.at(place)
   var host=resident(actor,"phone" if lobby else "wave")
   host.trade=address[2]
+  if host.trade=="tea":g.market.tea_host=host
   var light=OmniLight3D.new()
   g.city.add_child(light)
   light.position=g.a.at(place,3.33 if lobby else 2.21)
@@ -180,6 +181,9 @@ func board(d):
  g.p=d.p
  g.yaw=d.yaw
  speed=d.speed
+ d.throttle=0.
+ d.handbrake=false
+ d.reverse_delay=0.
  lean=0.
  g.jump=0.
  g.velocity=Vector2.ZERO
@@ -227,6 +231,7 @@ func leave(instant=false):
   Fleet.door(parked.ob,0.)
   g.p=v
   driver.speed=0.
+  driver.handbrake=false
   Fleet.reset_wheels(driver)
   if not driver.overturned:
    driver.ob.rotation=Vector3(0,g.yaw,0)
@@ -541,7 +546,7 @@ func tick(dt):
    parked.dropoff=.2
   else:Fleet.door(parked.ob,sin(u*PI))
   g.player.position=origin.lerp(g.a.at(g.p),smoothstep(.14,.93,u))+Vector3.UP*(.23*sin(PI*u))
-  Fleet.sit(g.player,parked.i,g.time,0.,0.,guest_exit,1.-u)
+  Fleet.sit(g.player,parked.i,g.time,0.,0.,guest_exit,1.-u,true)
   if exiting<=0.:guest_exit=false
  traffic(dt)
  ride_tick(dt)
@@ -610,6 +615,8 @@ func tick(dt):
      if activity=="plaza":activity="dance" if g.night else Wardrobe.idle(h.ob.get_meta("cast"))
      var slot=int((g.time+h.phase)/5.)
      if slot%3==2:activity=Wardrobe.SOCIAL[int(slot/3)%Wardrobe.SOCIAL.size()]
+     if h.has("trade") and h.p.distance_to(g.p)<3.3 and slot%2==0:activity="chat"
+     if activity=="dance" and slot%2:activity="dance_break"
      if h.pause>0.:
       h.pause-=dt
       activity=h.get("activity",activity)
@@ -623,7 +630,7 @@ func tick(dt):
     h.t=h.s
    elif h.p.distance_to(patient.p)<1.44:
     patient.down=minf(patient.down,1.37)
-    Motion.pose(h.ob,g.time,0.,"bow")
+    Motion.pose(h.ob,g.time,0.,"repair")
     continue
    else:h.t=patient.p
   h.pause-=dt
@@ -647,8 +654,8 @@ func tick(dt):
   h.ob.rotation.z=move_toward(h.ob.rotation.z,0,dt*2)
   h.ob.rotation.y=lerp_angle(h.ob.rotation.y,g.angle(vel),minf(1,dt*5))
   h.ob.position=g.a.at(h.p)
-  h.phase+=dt*vel.length()*3.54
-  Motion.pose(h.ob,g.time,vel.length()*.73,"shield" if h.run>1.48 and h.ob.get_meta("cast")==4 else ("dodge" if h.run>1.3 else "walk"),fposmod(h.phase,1.) if h.run>1.48 else h.phase)
+  h.phase+=dt*vel.length()*TAU/lerpf(1.32,2.94,smoothstep(1.65,5.85,vel.length()))
+  Motion.pose(h.ob,g.time,smoothstep(.03,.8,vel.length())+smoothstep(1.82,4.4,vel.length()),"shield" if h.run>1.48 and h.ob.get_meta("cast")==4 else ("dodge" if h.run>1.3 else "walk"),fposmod(h.phase,1.) if h.run>1.48 else h.phase)
  chase(dt)
  resolve_traffic(dt)
  if not driver:return
@@ -860,7 +867,7 @@ func handle_driver(h,dt):
   var u=1.-h.transfer/.78
   if driver!=d:Fleet.door(d.ob,sin(PI*u))
   h.ob.position=h.from_seat.lerp(g.a.at(h.s),smoothstep(.08,.96,u))+Vector3.UP*(.19*sin(PI*u))
-  Fleet.sit(h.ob,d.i,g.time,0.,0.,false,1.-u)
+  Fleet.sit(h.ob,d.i,g.time,0.,0.,false,1.-u,true)
   return true
  if not h.rejoin or d==driver:
   abandon(h)
@@ -949,17 +956,30 @@ func drive(dt,axis):
  var throttle=-axis.y if seated<=0 else 0.
  var push=[3570.,9410.,22900.,3180.,557.][i]
  if i==4:push*=(1.26 if modded else 1.)*(.89+absf(sin(d.crank))*.22)
- var brake=signf(throttle)*signf(speed)<0
- d.braking=brake
+ var brake=signf(throttle)*signf(speed)<0.
+ d.handbrake=g.brake_held() and seated<=0. and not d.overturned
+ if d.handbrake:throttle=0.
+ if brake:d.reverse_delay=.18
+ elif d.reverse_delay>0.:
+  d.reverse_delay=maxf(0.,d.reverse_delay-dt)
+  if throttle<0. and absf(speed)<.4:throttle=0.
+ d.throttle=move_toward(d.throttle,throttle,dt*([4.9,4.2,2.4,6.3,3.1][i] if throttle!=0. else 9.))
+ if brake or d.handbrake:d.throttle=throttle
+ d.braking=brake or d.handbrake
  var grip=Fleet.TIRES[i]*(.67 if g.raining else 1.)*d.grip
  if modded and i==3:grip*=1.064
  if not brake:push=minf(push,grip*m*10.)
- var force=throttle*(m*grip*10.4 if brake else push*(1.-.51*pow(absf(speed)/TOP[i],2.)))
+ var force=d.throttle*(m*grip*[7.8,9.8,6.1,9.2,4.2][i] if brake else push*(1.-.51*pow(absf(speed)/TOP[i],2.)))
+ if d.handbrake:force=-signf(speed)*m*grip*7.6
  d.force=force
  d.speed=speed
- var steering=axis.x*(.58 if i!=2 else .49)/(1.+absf(speed)*.062)
- d.steer=move_toward(d.steer,steering,dt*(1.93 if i!=2 else 1.11))
+ var steering=axis.x*[.69,.61,.49,.53,.74][i]/(1.+absf(speed)*[.069,.057,.048,.074,.047][i])
+ if seated>0.:steering=0.
+ var unwind=absf(steering)<absf(d.steer) or steering*d.steer<0.
+ var recovery=clampf(d.slip*.029,-.065,.065) if speed>6. and not d.handbrake else 0.
+ d.steer=move_toward(d.steer,steering-recovery,dt*[2.68,2.22,1.13,2.97,2.31][i]*(1.46 if unwind else 1.))
  var rate=speed*tan(d.steer)/Fleet.WHEELBASE[i]
+ if d.handbrake and i in [0,1,2]:rate*=1.24
  var maxrate=grip*10.7/maxf(absf(speed),1.)
  d.rate=lerpf(d.rate,clampf(rate,-maxrate,maxrate),1.-exp(-dt*(7.4 if i!=2 else 4.1)))
  g.yaw-=d.rate*dt
@@ -972,7 +992,9 @@ func drive(dt,axis):
  if skid<=0. and absf(speed)>8. and (brake or absf(lat)>grip*9.3):
   skid=1.51
   g.music.fx("skid")
- d.slip=move_toward(d.slip,clampf((rate-d.rate)*speed*.15,-4.,4.),dt*6.)
+ var slide=(rate-d.rate)*speed*.15
+ if d.handbrake:slide+=d.rate*absf(speed)*.31
+ d.slip=move_toward(d.slip,clampf(slide,-4.,4.),dt*(8.3 if d.handbrake else (3.9 if g.raining else 6.)))
  var f=g.forward(g.yaw)
  var delta=(f*speed-Vector2(-f.y,f.x)*d.slip)*dt
  var q=g.p+delta
@@ -1002,14 +1024,14 @@ func drive(dt,axis):
  if seated>0:
   Fleet.door(d.ob,sin(PI*u))
   var step_out=g.a.at(g.p+g.forward(g.yaw-PI*.5)*(SIZE[i]+.48))
-  var amount=smoothstep(.41,.92,u)
+  var amount=smoothstep(.34,.98,u)
   g.player.position=g.a.at(origin).lerp(step_out,smoothstep(0.,.44,u)).lerp(anchor,amount)+Vector3.UP*(sin(amount*PI)*.17)
-  if u<.41:Motion.pose(g.player,g.time,1.,"walk",g.time*11)
+  if u<.34:Motion.pose(g.player,g.time,1.,"walk",g.time*11)
   else:Fleet.sit(g.player,i,g.time,0.,0.,false,amount)
  else:
   Fleet.door(d.ob,0.)
   g.player.position=anchor
-  Fleet.sit(g.player,i,g.time,d.steer,d.crank)
+  Fleet.sit(g.player,i,g.time,d.steer,d.crank,false,1.,false,-1. if d.braking else absf(d.throttle))
  g.music.engine.pitch_scale=.7+absf(speed)*.055
 
 
@@ -1172,7 +1194,7 @@ func passenger(h,dt):
  d.dropoff=1.-u
  Fleet.passenger_door(d.ob,sin(PI*u))
  h.ob.position=h.exit_start.lerp(g.a.at(door),u)+Vector3.UP*.145*sin(PI*u)
- Fleet.sit(h.ob,d.i,g.time,0.,0.,true,1.-u)
+ Fleet.sit(h.ob,d.i,g.time,0.,0.,true,1.-u,true)
  if u<1.:return
  h.p=door
  h.ob.rotation=Vector3.ZERO

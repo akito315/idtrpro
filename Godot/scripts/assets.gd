@@ -85,7 +85,6 @@ func mesh(id):
 func unit(k):
  return mesh(int(info.sections[k][0].id))
 
-var contact
 var windshield
 func make(parent,kind):
  var out=Node3D.new()
@@ -127,20 +126,7 @@ func make(parent,kind):
   nodes.append(part)
  if kind.begins_with("man"):
   out.set_meta("cast",int(kind.substr(3)))
-  if not contact:
-   contact=unit("surface").duplicate()
-   var shadow_material=ShaderMaterial.new()
-   shadow_material.shader=preload("res://shaders/contact.gdshader")
-   contact.surface_set_material(0,shadow_material)
-  var patch=MeshInstance3D.new()
-  patch.mesh=contact
-  patch.scale=Vector3(1.12,1.,.84)
-  patch.cast_shadow=0
-  out.add_child(patch)
-  patch.position.y=.042
-  patch.visibility_range_end=24.
   rig.floor_sample=ground
-  rig.contact=patch
   var skeleton=Skeleton3D.new()
   rig.root.add_child(skeleton)
   for i in nodes.size()-1:

@@ -1,0 +1,23 @@
+India Travel Simulator v0.11.0 / New asset credits
+
+CC0 1.0 Universal   https://creativecommons.org/publicdomain/zero/1.0/
+
+Quaternius / Universal Animation Library, Standard
+https://quaternius.itch.io/universal-animation-library
+https://github.com/J-Ponzo/gltf-universal-animation-library/tree/e24c23cf2a1323488a3faa226ea7ea21f644b73e
+Blender joint samples, retimed, blended and retargeted.
+
+Poly Haven / https://polyhaven.com/license
+Props and textures, adapted and exported with Blender.
+
+Brass Pot 01 / Rico Cilliers   https://polyhaven.com/a/brass_pot_01
+Cardboard Box 01 / Rahul Chaudhary   https://polyhaven.com/a/cardboard_box_01
+Ceiling Fan / Ulan Cabanilla   https://polyhaven.com/a/ceiling_fan
+Hand Truck / Mutanzom3D   https://polyhaven.com/a/hand_truck
+Metal Office Desk / Ulan Cabanilla   https://polyhaven.com/a/metal_office_desk
+Old Tyre / MP   https://polyhaven.com/a/old_tyre
+Planter Pot Clay / Amal Kumar   https://polyhaven.com/a/planter_pot_clay
+Plastic Crate 01 / PierreB3D   https://polyhaven.com/a/plastic_crate_01
+Plastic Monobloc Chair 01 / Kuutti Siitonen   https://polyhaven.com/a/plastic_monobloc_chair_01
+Plastic Thermos / PierreB3D   https://polyhaven.com/a/plastic_thermos
+Rollershutter Door / MP   https://polyhaven.com/a/rollershutter_door

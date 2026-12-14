@@ -2,9 +2,20 @@
 
 Opening the Godot project uses the prebuilt city bundle, material maps and audio. No video files, web server or online API are needed to play.
 
+## v0.11 additions
+
+The runtime does not need private footage or online downloads. The imported Poly Haven 1k glTF sources use one folder per [credited prop](../Docs/Credits-0.11.txt), with the asset slug as the directory name. Keep the relative texture and bin paths intact. The project contains the packed Market.blend and exported GLBs. The CC0 [motion source](https://github.com/J-Ponzo/gltf-universal-animation-library/tree/e24c23cf2a1323488a3faa226ea7ea21f644b73e) uses the Standard Godot rig. From the repository root, optionally rebuild the props and reference samples before the cast pass.
+
+```sh
+blender -b --python-exit-code 1 -P Pipeline/street_props.py -- /path/to/polyhaven
+blender -b --python-exit-code 1 -P Pipeline/reference_motion.py -- /path/to/glTF/AnimationLibrary_Godot_Standard.gltf Pipeline/data/ual.json
+```
+
+The cast pass calls locomotion.py after fitting the existing camera tracks. It uses 13 source actions from 22 reference tracks. The 58 packed clips include alternate takes for specific roles. See the [walking audit](../Docs/Walk-0.11/README.md) for the scoped measurements.
+
 ## Blender source
 
-[Travellers.blend](../Models/Travellers.blend) contains the unnamed tourist, 27 NPCs and 41 shared or role-specific actions. [Mobility.blend](../Models/Mobility.blend) contains the new transport models, vehicle pivots, eight entrance assemblies, three apartment balconies and the instanced street kit. The existing prebuilt Godot assets are sufficient to play.
+[Travellers.blend](../Models/Travellers.blend) contains the unnamed tourist, 27 NPCs and 58 packed clips including shared and role-specific actions. [Mobility.blend](../Models/Mobility.blend) contains the new transport models, vehicle pivots, eight entrance assemblies, three apartment balconies and the instanced street kit. The existing prebuilt Godot assets are sufficient to play.
 
 Regenerating the assets needs the private videos, Blender 4.3.2, Node, npm, Playwright, Chromium, FFmpeg, Python, NumPy, Pillow and MediaPipe 0.10.21. Set POSE_TASK to the local path of Google's [Pose Landmarker Full](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task) model. Set POSE_LIBS to the target directory if you installed Python dependencies there.
 

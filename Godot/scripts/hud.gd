@@ -52,6 +52,7 @@ func choose(pos):
   elif i==-12:
    if g.street.plates>=3:g.street.clear_heat()
    else:g.street.wanted(1)
+  elif i==-14:g.binding_brake=true
   elif i==-13:g.vitals=[100.,100.,0.,100.]
   elif i>=40:
    g.toggle("")
@@ -121,6 +122,7 @@ func menu():
    button(xx,y+128+k*48,378,44,caption,id)
  button(x+32,y+416,378,44,"↔　"+g.title(13)+"　　₹1,250",13,BLUE)
  if g.job>=0:button(x+842,y+374,378,44,"取消行程",-4,RED)
+ word(x+437,y+454,g.story.journal(g),16,GOLD)
  word(x+32,y+506,"WASD　移動　　Shift　跑　　空白鍵　跳／響號　　F　上落車　　E　互動　　T　買奶茶　　1 至 6　動作",18)
  word(x+32,y+541,"滑鼠右鍵拖動　轉鏡頭　　G　鳥瞰　　N　日夜　　U　改車　　R　電台　　V　靜音　　F11　全螢幕",18,MUTED)
  word(x+32,y+610,"I　路人互動／工場服務　　 Delete　放棄路人委託　　 Backspace　扶正翻側車輛",16,MUTED)
@@ -147,6 +149,7 @@ func event():
   0:
    word(h,90,"%d / 500 m"%d.dist,22,BLUE)
    meter(h,112,302,d.stamina,BLUE)
+   if d.get("advice","")!="":center(x,151,d.advice,24,GOLD)
   1:
    word(h,87,"%s　%d / 8　生命 %d"%[e.DISHES[mini(7,d.n)],d.n,d.life],18)
    word(h,119,"腸胃",16)
@@ -228,8 +231,11 @@ func _draw():
  if st.ride:hint="K　落車 / 取消截車"
  elif g.craft:hint="W / S　加減速　　A / D　轉向　　F　落水"
  elif not st.driver and g.near_boat():hint="F　上船"
- elif g.afloat:hint="自由游泳　Shift 加速" if g.dizzy<.22 else "污染水域　盡快上岸"
- elif st.driver:hint="F　落車　　C　車內鏡頭　　U　改裝　　空白鍵　響號"
+ elif g.afloat:
+  hint="踩水中　WASD 游泳　Shift 加速" if g.water_blend<.2 else "自由游泳　放開方向掣踩水"
+  if g.dizzy>.22:hint="污染水域　盡快上岸"
+ elif g.immersed:hint="涉水　進入深水自動游泳"
+ elif st.driver:hint="F 落車　 C 鏡頭　 U 改裝　 空白鍵 響號　 "+OS.get_keycode_string(int(g.data.get("handbrake",KEY_CTRL)))+" 手煞"
  if not st.favour.is_empty():
   rect(30,28,419,89)
   word(50,62,("送返委託人" if st.favour.collected else st.favour.title)+"　%d m"%g.p.distance_to(st.favour.to),21,GOLD)
@@ -237,6 +243,10 @@ func _draw():
  elif g.job<0 and st.nearby_person():hint="I　同路人互動　　 "+hint
  if st.favour.is_empty() and st.workshop()>=0:hint="I　維修車身　₹480" if st.driver else "I　工場飲茶休息　₹25"
  if g.stage==1 and g.job in [1,3,4,6] and not g.detour and not g.declined:hint=g.option_text()
+ if g.story.remaining>0.:
+  var left=w*.5
+  rect(left-345,h-139,690,44,Color("111c29ec"))
+  center(left,h-110,g.story.line,17,GOLD)
  if g.msg>0:hint=g.message
  rect(w*.5-307,h-84,614,50)
  center(w*.5,h-51,hint,19)
@@ -281,3 +291,7 @@ func settings():
  else:
   word(x+42,y+411,"開啟後可快速前往 12 個地點、切換日夜及通緝，或回復身體狀態。",20,MUTED)
   word(x+42,y+454,"測試期間按 J 返回設定。重新啟動會自動關閉測試。",18,MUTED)
+
+  button(x+42,y+481,395,53,"按新掣，Esc 取消" if g.binding_brake else "手煞車　"+OS.get_keycode_string(int(g.data.get("handbrake",KEY_CTRL)))+"　按此更改",-14,BLUE)
+  word(x+460,y+517,"Ctrl　Alt　Shift　，　。　/　；",17,MUTED)
+  word(x+42,y+584,"手掣　左桿轉向　RT 加速　LT 煞車　B 手煞　Y 上落車　按左桿響號　按右桿轉鏡",17)

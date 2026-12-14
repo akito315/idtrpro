@@ -5,6 +5,8 @@ var sun=DirectionalLight3D.new()
 var cam=Camera3D.new()
 var city=Node3D.new()
 var player
+var story=preload("story.gd").new()
+var market=preload("market.gd").new()
 var p=Vector2(-2.42,68)
 var night=false
 var sky=ShaderMaterial.new()
@@ -113,6 +115,14 @@ var pitch=.098
 var manual=0.
 var time=0.
 var phase=0.
+var gait_speed=0.
+var water_blend=0.
+var paddle=0.
+var step_out=false
+var surface_splash=0.
+var water_turn=0.
+var air_y=0.
+var flying=false
 var jump=0.
 var vy=0.
 var velocity=Vector2.ZERO
@@ -153,9 +163,26 @@ var length=0.
 func forward(a0):return Vector2(-sin(a0),-cos(a0))
 func angle(v):return atan2(-v.x,-v.y)
 func key(k):return Input.is_physical_key_pressed(k)
-func input_axis():
- return Vector2(int(key(KEY_D) or key(KEY_RIGHT))-int(key(KEY_A) or key(KEY_LEFT)),int(key(KEY_S) or key(KEY_DOWN))-int(key(KEY_W) or key(KEY_UP)))
+func pad():
+ var devices=Input.get_connected_joypads()
+ return -1 if devices.is_empty() else devices[0]
 
+func brake_held():
+ var id=pad()
+ return key(int(data.get("handbrake",KEY_CTRL))) or (id>=0 and Input.is_joy_button_pressed(id,JOY_BUTTON_B))
+
+func input_axis():
+ var keys=Vector2(int(key(KEY_D) or key(KEY_RIGHT))-int(key(KEY_A) or key(KEY_LEFT)),int(key(KEY_S) or key(KEY_DOWN))-int(key(KEY_W) or key(KEY_UP)))
+ var id=pad()
+ if id<0 or keys!=Vector2.ZERO:return keys
+ var stick=Vector2(Input.get_joy_axis(id,JOY_AXIS_LEFT_X),Input.get_joy_axis(id,JOY_AXIS_LEFT_Y))
+ if street.driver or craft or (trial and trial.mode in [3,5]):
+  var amount=clampf((absf(stick.x)-.135)/.865,0.,1.)
+  var trigger=Input.get_joy_axis(id,JOY_AXIS_TRIGGER_LEFT)-Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT)
+  return Vector2(signf(stick.x)*pow(amount,1.42),trigger if absf(trigger)>.055 else 0.)
+ return stick.normalized()*clampf((stick.length()-.17)/.83,0.,1.)
+
+var binding_brake=false
 func _ready():
  var args=OS.get_cmdline_user_args()
  in_test="--shots" in args or "--test" in args or "--travel" in args
@@ -180,6 +207,7 @@ func _ready():
  rain_setup()
  a.make(city,"city")
  preload("streetscape.gd").new().build(self)
+ market.build(self)
  for c in a.plan.carts:
   var s=a.make(city,"cart")
   s.position=a.at(Vector2(c[0],c[1]))
@@ -374,6 +402,7 @@ func activate(id):
  soup=100.
  timer=[90.,165.,140.,100.,140.,140.,85.][job]
  street.garage([0,1,0,3,0,1,1][job])
+ story.begin(self)
  if job==3:street.wanted(3)
  note(Atlas.TASKS[job]+"　跟住地圖行")
 
@@ -383,7 +412,9 @@ func end_task(won,why):
    if vehicle.guest==fare:vehicle.guest=null
   fare.queue_free()
  fare=null
+ if not won:story.remaining=0.
  if job>=0 and won:
+  story.finish(self)
   if job<4:data.stories|=1<<job
   else:data.jobs|=1<<(job-4)
   music.fx("chime")
@@ -441,7 +472,7 @@ func task(dt,old_speed):
    street.driver.guest=null
    fare=null
  if job==0 and stage==1 and not takeout:
-  if msg<=0:note("揀送餐路線　Y 趕時間行捷徑　X 正常送餐")
+  if msg<=0:note("揀送餐路線　Y 捷徑送熱飯　X 經工場沖菲林")
   return
  if job==2 and stage==2:
   trial.start(0)
@@ -451,6 +482,7 @@ func task(dt,old_speed):
 
 func advance():
  stage+=1
+ story.beat(self)
  music.fx("chime")
  if stage>=itinerary.size():
   end_task(true,"完成　"+Atlas.TASKS[job]+("　加演路線" if detour else ""))
@@ -502,7 +534,13 @@ func film_beat():
 
 func tea():
  if not east:
-  var ok=false
+  var ok=p.distance_to(market.tea_counter)<3.45
+  if ok:
+   market.tea_time=1.7
+   if market.tea_host and not market.tea_host.dead:
+    market.tea_host.pause=1.72
+    market.tea_host.activity="carry"
+    market.tea_host.ob.get_meta("rig").talk_until=time+1.7
   for ob in carts:
    if ob.visible and ob.position.distance_to(a.at(p))<5.1:ok=true
   if not ok:note("行近茶檔先可以買奶茶");return
@@ -543,7 +581,7 @@ func update_city():
    pay(0)
 
 func walk(dt,axis):
- var run=key(KEY_SHIFT) and not energy_lock and vitals[2]<96
+ var run=(key(KEY_SHIFT) or (pad()>=0 and Input.is_joy_button_pressed(pad(),JOY_BUTTON_A))) and not energy_lock and vitals[2]<96
  var move=(forward(view)*(-axis.y)+forward(view-PI*.5)*axis.x).limit_length(1.)
  if street.exiting>0 or street.travel>0:return
  if knocked>0 and not afloat:
@@ -553,10 +591,11 @@ func walk(dt,axis):
   Motion.pose(player,time,0.,"fall" if knocked>.9 else "recover",clampf((1.83-knocked)/.82 if knocked>.9 else 1.-knocked/.9,0.,.999))
   return
  if dizzy>0:move=move.rotated(dizzy*.26*sin(time*3.17))
- var maxv=(3.7 if run else 1.93) if afloat else (6.7 if run else 2.84)
+ var maxv=(3.7 if run else 1.93) if afloat else (5.85 if run else 1.65)
  if vitals[3]<16:maxv*=.68
  if key(KEY_CTRL) and not afloat:maxv*=.33
- if not afloat:velocity=velocity.move_toward(move*maxv,dt*(19. if move!=Vector2.ZERO else 23.))
+ if not immersed:velocity=velocity.move_toward(move*maxv,dt*(19. if move!=Vector2.ZERO else 23.))
+ var prev=p
  var q=p+velocity*dt
  if east:
   var edge=87.+15.*smoothstep(-.1,14.,q.x)
@@ -566,18 +605,36 @@ func walk(dt,axis):
    var center=Vector2(-12.16,i*11-82.5)
    if q.distance_to(center)<1.95:q=center+center.direction_to(q)*1.95
   p=q
- else:p=atlas.slide(p,velocity*dt,.347)
- vy-=19.1*dt
- jump=maxf(0.,jump+vy*dt)
- if jump==0:vy=0.
+ else:
+  # Railings on a bridge do not extend down into the river.
+  p=atlas.slide(p,velocity*dt,.347,immersed and atlas.depth(q,true)>.15 and a.bridge(q)>1.3)
+ if not flying and not immersed and (vy>0. or player.position.y-a.ground(p)>.57):
+  flying=true
+  air_y=player.position.y
+ if flying:
+  var level=a.water(p) if water_depth(p)>0. else a.ground(p)
+  vy-=19.1*dt
+  air_y+=vy*dt
+  jump=maxf(0.,air_y-level)
+  if air_y<=level:
+   flying=false
+   vy=0.
+ else:
+  jump=0.
+  vy=0.
  if swim(dt,run,move):return
  dock_exit=maxf(0.,dock_exit-dt)
- var v=velocity.length()
- if v>.12:yaw=lerp_angle(yaw,angle(velocity),1.-exp(-dt*12.))
+ var distance=p.distance_to(prev)
+ var v=distance/maxf(dt,.00001)
+ var moving=distance>.0001
+ if moving:yaw=lerp_angle(yaw,angle(p-prev),1.-exp(-dt*13.))
+ gait_speed=move_toward(gait_speed,v,dt*23.)
  var old=phase
- phase+=v*dt*lerpf(3.39,2.29,min(1.,v/6.7))
+ var stride=lerpf(1.32,2.94,smoothstep(1.65,5.85,v))
+ phase=fposmod(phase+distance*TAU/stride,TAU)
  if int(old/PI)!=int(phase/PI) and jump==0:music.fx("step")
- player.position=player.position.lerp(a.at(p,jump),1.-exp(-dt*22))
+ if flying:player.position=Vector3(p.x,air_y,p.y)
+ else:player.position=player.position.lerp(a.at(p),1.-exp(-dt*22))
  player.position.x=p.x
  player.position.z=p.y
  player.rotation=Vector3(0,yaw,0)
@@ -585,13 +642,13 @@ func walk(dt,axis):
   Motion.pose(player,time,.0,"crouch")
  elif key(KEY_Z) and jump==0:
   Motion.pose(player,time,.0,"guard")
- elif dock_exit>0:
-  Motion.pose(player,time,0.,"recover",1.-dock_exit/.54)
+ elif dock_exit>0 and not flying:
+  Motion.pose(player,time,1.,"bank",1.-dock_exit/.64)
  elif length>0 and v<.3 and jump==0:
   Motion.pose(player,time,0.,gesture,clampf(1.-length/2.,0,.999))
  else:
   length=0
-  Motion.pose(player,time if dancing<=0 else time*2,min(2.,v*.38),"dance" if dancing>0 else ("jump" if jump>0 else "walk"),clampf((6.5-vy)/13.,0,.999) if jump>0 else phase)
+  Motion.pose(player,time if dancing<=0 else time*2,smoothstep(.03,1.52,gait_speed)+smoothstep(1.82,4.4,gait_speed),"dance" if dancing>0 else ("jump" if jump>0 else "walk"),clampf((6.5-vy)/13.,0,.999) if jump>0 else phase)
  if v>3.1:vitals[1]=maxf(0,vitals[1]-dt*6)
  if vitals[1]<2:energy_lock=true
  if vitals[1]>19:energy_lock=false
@@ -634,6 +691,7 @@ func follow(dt):
  if dizzy>0:cam.rotate_object_local(Vector3.FORWARD,.041*dizzy*sin(time*2.))
 
 func toggle(name):
+ binding_brake=false
  panel="" if panel==name else name
  music.radio.stream_paused=panel!=""
  music.engine.stream_paused=panel!=""
@@ -642,6 +700,29 @@ func toggle(name):
 
 func _input(e):
  if frozen or not ui:return
+ if binding_brake and e is InputEventKey and e.pressed and not e.echo:
+  if e.keycode==KEY_ESCAPE:
+   binding_brake=false
+  elif e.physical_keycode in [KEY_CTRL,KEY_ALT,KEY_SHIFT,KEY_COMMA,KEY_PERIOD,KEY_SLASH,KEY_SEMICOLON]:
+   data.handbrake=e.physical_keycode
+   atlas.changes=true
+   binding_brake=false
+  return
+ if e is InputEventJoypadButton and e.pressed and trial.mode>=0:
+  var buttons={JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_Q,JOY_BUTTON_A:KEY_SPACE,JOY_BUTTON_LEFT_STICK:KEY_SPACE,JOY_BUTTON_LEFT_SHOULDER:KEY_A,JOY_BUTTON_RIGHT_SHOULDER:KEY_D,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_Y:KEY_W,JOY_BUTTON_X:KEY_R}
+  if buttons.has(e.button_index):press(buttons[e.button_index])
+  return
+ if e is InputEventJoypadButton and e.pressed and trial.mode<0:
+  if e.button_index==JOY_BUTTON_START:press(KEY_ESCAPE)
+  elif panel=="":
+   match e.button_index:
+    JOY_BUTTON_Y:press(KEY_F)
+    JOY_BUTTON_X:press(KEY_E)
+    JOY_BUTTON_LEFT_STICK:press(KEY_H)
+    JOY_BUTTON_RIGHT_STICK:press(KEY_C)
+    JOY_BUTTON_RIGHT_SHOULDER:press(KEY_K)
+    JOY_BUTTON_B:
+     if not street.driver and not craft:press(KEY_SPACE)
  if e is InputEventMouseMotion and panel=="" and trial.mode<0 and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
   view-=e.relative.x*.005
   pitch=clampf(pitch+e.relative.y*.003,-.28,.69)
@@ -719,12 +800,14 @@ func press(k):
     note("送去茶檔，停車畀乘客買茶")
    elif job==0 and stage==1 and p.distance_to(target())<5.1:
     takeout=true
+    story.alternate=true
     timer-=12.
     soup-=5.
     stage=3
     note("跳過工場　咖哩灑咗少少，限時縮短 12 秒")
    elif job==2 and stage==3 and p.distance_to(target())<5.1:
-    end_task(true,"導演收到膠卷　"+("交易曝光" if data.deal else "誠信結局"))
+    story.alternate=false
+    end_task(true,"導演收到膠卷　街坊放映會")
    elif job!=3:street.settle()
   KEY_X:
    if branch(false):return
@@ -737,7 +820,7 @@ func press(k):
     timer+=8.
     note("保溫袋裝好　加時 8 秒")
    elif job==2 and stage==3 and p.distance_to(target())<5.1:
-    data.deal=true
+    story.alternate=true
     end_task(true,"將膠卷交畀製片人　秘密結局")
   KEY_T:tea()
   KEY_R:
@@ -754,7 +837,7 @@ func press(k):
   KEY_SPACE:
    if job==1:film_beat()
    elif street.driver:street.sound()
-   elif not street.ride and not craft and not afloat and jump==0 and vitals[1]>8:
+   elif not street.ride and not craft and not immersed and jump==0 and vitals[1]>8:
     vy=6.5
     vitals[1]-=8
 
@@ -765,7 +848,9 @@ func _process(delta):
  var dt=minf(delta,.12)
  time+=dt
  music.ambience(dt)
+ if not east:market.tick(dt)
  if raining:storm.position=player.position+Vector3(0,7.,0)
+ story.remaining-=dt
  msg-=dt
  manual-=dt
  dancing-=dt
@@ -774,6 +859,13 @@ func _process(delta):
   trial.tick(dt)
   return
  var axis=input_axis()
+ var device=pad()
+ if device>=0:
+  var look=Vector2(Input.get_joy_axis(device,JOY_AXIS_RIGHT_X),Input.get_joy_axis(device,JOY_AXIS_RIGHT_Y))
+  if look.length()>.18:
+   view-=look.x*dt*2.61
+   pitch=clampf(pitch+look.y*dt*1.76,-.28,.69)
+   manual=1.6
  var old_speed=street.speed
  var n=ceili(dt/.03)
  for _i in n:
@@ -798,7 +890,7 @@ func _process(delta):
     var ritual=Wardrobe.SOCIAL[(i+int(time/5.))%Wardrobe.SOCIAL.size()]
     if raining:ritual="shield"
     Motion.pose(v,time+i,0.,ritual,fposmod(time*.48,1.))
- if not craft and not afloat:
+ if not craft and not afloat and (not immersed or velocity.length()<.12):
   for r in wake:r.visible=false
  wet=move_toward(wet,1. if raining else 0.,dt*.053)
  player.get_meta("rig").fabric.set_shader_parameter("wetness",wet)
@@ -904,6 +996,12 @@ func clear_transit():
  ferry_speed=0.
  music.motor(false)
  dock_exit=0.
+ paddle=0.
+ water_blend=0.
+ surface_splash=0.
+ flying=false
+ gait_speed=0.
+ player.get_meta("rig").wading=false
  immersed=false
  player.visible=true
  knocked=0.
@@ -963,11 +1061,22 @@ var ferry_speed=0.
 var stroke_angle=0.
 var dock_exit=0.
 var immersed=false
-func water_depth(q):
+# Edge clearance on a plan is horizontal. Convert the first metre of
+# shoreline to a wading slope, independently of the navigable boat channel.
+func river_clearance(q):
  if east:
   if q.x<0 or (absf(q.y-2.)<=7.22 and q.x<20.6):return -1.
   return minf(q.x,84.15-q.x)
- return atlas.depth(q,immersed or afloat or craft!=null)
+ var raw=atlas.depth(q,true)
+ if raw<=0.:return raw
+ if not (immersed or afloat or craft) and atlas.depth(q)<=0.:return -1.
+ return raw
+
+func water_depth(q):
+ var gap=river_clearance(q)
+ if gap<=0.:return gap
+ var bank=1.06 if east and q.x>80 else (.82 if east else 1.14)
+ return 1.8*smoothstep(0.,bank*1.54,gap)
 
 func launch(kind,parent,at):
  var boat=a.make(parent,kind)
@@ -991,17 +1100,22 @@ func embark():
   ferry_speed=0.
   velocity=Vector2.ZERO
   music.motor(false)
-  afloat=water_depth(p)>.35
+  afloat=water_depth(p)>.78
+  paddle=0.
+  surface_splash=.51
+  music.fx("wash")
   return
  var dock=near_boat()
  if dock:
-  if not east and a.bridge(p)>1. and not immersed:return
+  if flying or (not east and a.bridge(p)>1. and not immersed):return
   craft=dock
   p=dock.p
   yaw=dock.ob.rotation.y
   velocity=Vector2.ZERO
   jump=0.
   vy=0.
+  immersed=false
+  water_blend=0.
   afloat=false
   music.motor(craft.id==5)
   note("W 前進　S 減速　A / D 轉向　F 落水")
@@ -1012,10 +1126,10 @@ func sail(dt,axis):
  ferry_speed=move_toward(ferry_speed,-axis.y*(13. if jet else 4.6),dt*accel)
  yaw-=axis.x*dt*(1.42 if jet else .91)
  var q=p+forward(yaw)*ferry_speed*dt
- var safe=water_depth(q)>.77 and (not east or absf(q.y)<99.)
+ var safe=river_clearance(q)>.77 and (not east or absf(q.y)<99.)
  var tip=forward(yaw)*signf(ferry_speed)*(1.56 if jet else 2.42)
  for pos in [q,q+tip,q+tip*.51]:
-  if water_depth(pos)<.22 or (not east and atlas.solid(pos,.67)):
+  if river_clearance(pos)<.22 or (not east and atlas.solid(pos,.67,a.bridge(pos)>1.3)):
    safe=false
  if safe:
   p=q
@@ -1047,48 +1161,85 @@ func ripples(speed):
   var v=p-forward(yaw)*u*minf(5.,absf(speed)*.69)
   r.position=Vector3(v.x,.027+a.water(v),v.y)
   r.scale=Vector3(.26+1.13*u,.018,.19+.67*u)
+  if surface_splash>0.:
+   r.scale*=1.+surface_splash
+   r.position.y+=.12*surface_splash*sin(u*PI)
   r.visible=true
   r.material_override.albedo_color=Color(.73,.81,.73,.48*(1.-u))
 
 func swim(dt,boost,move):
  var depth=water_depth(p)
- if jump>.04:return false
+ if flying:return false
+ var b=player.get_meta("rig")
  if depth<=0.:
   if immersed:
    immersed=false
-   dock_exit=.54
-   wet=minf(wet,.92)
+   b.wading=false
+   if step_out and east and p.x>0. and p.x<21.:dock_exit=.64
+   step_out=false
+   wet=1.
+   paddle=0.
+   water_blend=0.
    velocity*=.57
    note("已上岸")
   afloat=false
-  shore=p
+  if a.bridge(p)<.4:shore=p
   return false
- immersed=true
+ if not immersed:
+  music.fx("wash")
+  surface_splash=.51
+  dock_exit=0.
+  immersed=true
+  step_out=false
+  paddle=0.
+  gait_speed=0.
+  knocked=0.
+  length=0.
+ b.wading=true
+ surface_splash=maxf(surface_splash-dt,0.)
+ wet=1.
  var sprint=boost and vitals[1]>16 and move.length()>.2
  var tainted=east and (p.x<9. or sin(p.y*.32+p.x*.71)>.57)
  var drifting=Vector2(.03,-.22) if east else Vector2(-.21,.072)
- velocity=velocity.move_toward(move*(3.7 if sprint else 1.93)+drifting,dt*8.)
  var level=a.water(p)
- if depth<.53:
-  afloat=false
-  player.position=Vector3(p.x,level-.027,p.y)
-  Motion.pose(player,time,1.,"walk",time*6.)
-  return true
- if not afloat:
-  music.fx("wash")
-  note("自由游泳　Shift 加速　F 上船　留意耐力")
- afloat=true
- wet=1.
- var v=velocity.length()
- if v>.34:yaw=lerp_angle(yaw,angle(velocity),1.-exp(-6.*dt))
- var stroke=phase
- phase+=dt*(.27+v*.29)*TAU
- if int(stroke/TAU)!=int(phase/TAU):music.fx("wash")
- player.position=Vector3(p.x,level+.032+.03*sin(phase*2.),p.y)
+ var was_afloat=afloat
+ afloat=depth>(.64 if afloat else .79)
+ var speed=(3.7 if sprint else 1.93) if afloat else 1.31
+ var flow=drifting if afloat else Vector2.ZERO
+ velocity=velocity.move_toward(move*speed+flow,dt*(7.3 if afloat else 12.))
+ var v=(velocity-flow).length()
+ if move.length()>.1:
+  var desired=angle(move)
+  water_turn=lerpf(water_turn,clampf(wrapf(desired-yaw,-PI,PI),-.74,.74),1.-exp(-dt*7.))
+  yaw=lerp_angle(yaw,desired,1.-exp(-dt*(4.4 if afloat else 10.)))
+ else:water_turn=move_toward(water_turn,0.,dt*3.)
  player.rotation=Vector3(0,yaw,0)
- Motion.pose(player,time,1.,"swim",phase/TAU)
+ if not afloat:
+  phase+=v*dt*TAU/1.32
+  player.position=Vector3(p.x,level-minf(.71,depth),p.y)
+  Motion.pose(player,time,smoothstep(.025,.84,v),"walk",phase)
+  if was_afloat:music.fx("wash")
+  if v>.12:ripples(v)
+  return true
+ if not was_afloat:
+  step_out=true
+  music.fx("wash")
+  note("自由游泳　放手踩水　Shift 加速　F 上船")
+ step_out=true
+ water_blend=move_toward(water_blend,smoothstep(.15,1.63,v),dt*2.64)
+ var stroke=paddle
+ paddle+=dt*(.51+v*.227)
+ if int(stroke)!=int(paddle) and water_blend>.43:music.fx("wash")
+ b.swim_turn=water_turn
+ Motion.pose(player,time,water_blend,"swim",paddle)
+ # The root rotates at the feet. Keep the ribcage at the waterline while
+ # changing from upright treading to the horizontal crawl.
+ var torso=b.body.transform*Vector3(0,lerpf(1.37,1.15,water_blend),0)
+ var bob=.026*sin(time*3.7)+.021*sin(paddle*TAU*2.)
+ var line=lerpf(-.09,.003,water_blend)+bob
+ player.position=Vector3(p.x,level+line,p.y)-torso.rotated(Vector3.UP,yaw)
  ripples(v)
- vitals[1]-=dt*((7. if sprint else (1.52 if v>.34 else -.75))+(2.67 if tainted else 0.))
+ vitals[1]=minf(100.,vitals[1]-dt*((7. if sprint else (1.52 if v>.34 else -.75))+(2.67 if tainted else 0.)))
  if tainted:
   vitals[2]+=dt*.94
   vitals[3]-=dt*1.47
@@ -1097,6 +1248,9 @@ func swim(dt,boost,move):
  if vitals[1]<15 and msg<=0:note("耐力不足　立即靠岸")
  if vitals[1]<=0 or vitals[0]<=0:
   p=shore
+  b.wading=false
+  paddle=0.
+  water_blend=0.
   immersed=false
   afloat=false
   velocity=Vector2.ZERO

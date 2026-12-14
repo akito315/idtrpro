@@ -8,7 +8,7 @@ const GAMES=["外掛火車跑酷","街頭小食","恒河 100 米","河上電單�
 const TASKS=["一滴不漏","臨時男主角","最後一卷","全城逃走中","市集速遞","的士生意","環城挑戰"]
 const VENUES=["station","bazaar","post","drive","kala","gate","tea","bkc","film","art","mill","one","fort"]
 const PLACES={"bazaar":"達拉維市集","bkc":"BKC 金融區","fort":"Sion 山丘","drive":"Jio 河畔","park":"自然公園","station":"Sion 車站","d":"達拉維西","rail":"Kurla","art":"藝術中心","mall":"Bandra East"}
-var data={"workshops":0,"favours":0,"explored":[],"stamps":0,"paid":0,"score":0,"record":0,"mods":{},"reels":0,"stories":0,"events":0,"best":{},"combo":0,"offset":0,"deal":false,"jobs":0}
+var data={"chapters":{},"workshops":0,"favours":0,"explored":[],"stamps":0,"paid":0,"score":0,"record":0,"mods":{},"reels":0,"stories":0,"events":0,"best":{},"combo":0,"offset":0,"deal":false,"jobs":0}
 var ganga=PackedByteArray()
 var fog=PackedByteArray()
 var open_count=0
@@ -62,6 +62,8 @@ func _init(info,testing):
     grid[k].append(b)
 
 func merge(old):
+ if old.has("handbrake") and int(old.handbrake) in [KEY_CTRL,KEY_ALT,KEY_SHIFT,KEY_COMMA,KEY_PERIOD,KEY_SLASH,KEY_SEMICOLON]:
+  data.handbrake=int(old.handbrake)
  data.gangaSeals=int(data.get("gangaSeals",0))|int(old.get("gangaSeals",0))
  for k in ["stamps","reels","stories","events","jobs","workshops"]:
   data[k]=int(data[k])|int(old.get(k,0))
@@ -72,6 +74,10 @@ func merge(old):
  for k in old.get("mods",{}):
   if not data.mods.has(k):data.mods[k]=old.mods[k]
  data.deal=data.deal or old.get("deal",false)
+ if old.get("chapters") is Dictionary:
+  for k in ["curry","film","reel","chase","parcel","fare","lap"]:
+   if old.chapters.get(k) is String:data.chapters[k]=old.chapters[k]
+ if data.deal and not data.chapters.has("reel"):data.chapters.reel="exclusive"
  data.offset=clamp(int(old.get("offset",data.offset)),-250,250)
  changes=true
 
@@ -100,6 +106,16 @@ func save():
 
 func cell(p):return Vector2i((p/12.).floor())
 
+func obstacle(p,half,angle):
+ var shape={"type":"prop","x":p.x,"z":p.y,"c":cos(angle),"s":sin(angle),"w":half.x,"d":half.y}
+ var lo=cell(p-Vector2.ONE*(half.length()+1.3))
+ var hi=cell(p+Vector2.ONE*(half.length()+1.3))
+ for x in range(lo.x,hi.x+1):
+  for z in range(lo.y,hi.y+1):
+   var k=Vector2i(x,z)
+   if not grid.has(k):grid[k]=[]
+   grid[k].append(shape)
+
 func solid(p,r=.36,ignore_fence=false):
  for b in grid.get(cell(p),[]):
   if ignore_fence and b.type=="wall":continue
@@ -110,13 +126,13 @@ func solid(p,r=.36,ignore_fence=false):
   if u*u+v*v<r*r:return true
  return false
 
-func slide(pos,delta,r):
+func slide(pos,delta,r,under_bridge=false):
  var q=pos+delta
- if not solid(q,r):return q
+ if not solid(q,r,under_bridge):return q
  q=Vector2(pos.x+delta.x,pos.y)
- if not solid(q,r):return q
+ if not solid(q,r,under_bridge):return q
  q=Vector2(pos.x,pos.y+delta.y)
- return q if not solid(q,r) else pos
+ return q if not solid(q,r,under_bridge) else pos
 
 func point(k):
  var v=plan.nodes[k]
