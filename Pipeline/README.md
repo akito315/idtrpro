@@ -42,3 +42,7 @@ blender -b Models/Travellers.blend --python-exit-code 1 -P Pipeline/audit.py -- 
 `performance.py` fits the eye and brow masks and the loose fabric weights. Godot reads these four channels through CUSTOM0. The first three are vertical offsets in metres. Positive fourth-channel weights drive a damped spring for the hem and loose shoulder panel. Negative weights give loose hair a smaller displacement. The effect is an approximation with no garment self-collision. The full game does not require Blender or the original MP4s.
 
 For an optional local review copy, run `blender -b /tmp/mithi/work/Camera.blend -P Pipeline/review.py -- /tmp/mithi/Review.blend`. This opens on the sequence editor with labeled cuts. Keep the review file together with its original private footage. Use a fresh output filename for every review.
+
+## Release archive names
+
+Include the release tag in each ZIP filename. Use `India-Travel-Simulator-v<version>-Windows-x64.zip` for the native Windows build, with the version from `Godot/project.godot`. Use the same filename in the release notes, checksums and download links.

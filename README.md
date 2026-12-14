@@ -1,6 +1,6 @@
 # 印度旅行模擬器　0.7.1
 
-[**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.7.1/India-Travel-Simulator-Windows-x64.zip)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.7.1)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
+[**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.7.1/India-Travel-Simulator-v0.7.1-Windows-x64.zip)　·　[SHA-256](Docs/SHA256SUMS-v0.7.1.txt)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.7.1)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
 
 將 ZIP 全部解壓，保留 `IndiaTravelSimulator.exe` 同 `IndiaTravelSimulator.pck` 喺同一個資料夾，雙擊 EXE。免費單機原型，遊玩毋須安裝引擎。使用 Godot 4.7.2 嘅 OpenGL 兼容渲染器。程式未作 Windows 數碼簽署。
 
