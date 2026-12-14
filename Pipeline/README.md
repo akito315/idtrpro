@@ -24,6 +24,12 @@ python Pipeline/actors.py /tmp/mithi/raw /tmp/mithi/PrivateClips /tmp/mithi/work
 5. district.py processes the retained city meshes through Blender, opening river access. workshop.py builds new vehicle and architectural meshes in Blender, reads the evaluated vertices and normals, and exports the articulated parts. pack.py assembles the Godot archive. Use the full actors.py workflow for a rebuild.
 6. The native project needs the matching Windows templates. Run `godot --headless --editor --import` and `godot --headless --export-release "Windows Desktop" /path/to/IndiaTravelSimulator.exe` from Godot.
 
+## 0.9.0 production notes
+
+The offline Blender stage reads the 38 MakeHuman CC0 [targets](data/sculpts) from [this upstream revision](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets). Their attribution remains in each file. `portraits.py` drives the individual NPC cuts on the shared base. The original protagonist uses the existing head. `retarget.plant` bakes support weights for Godot's two-link limb solver.
+
+Run the district pass after the cast pass. The district pass locates the merged workshop meshes by footprint and derives roof levels from the remaining triangles. The workshop pass executes `streets.py` inside Blender and writes the new workroom wall footprints, material groups, cab sockets and relative vehicle damage shapes. The combined output in `Models/Mobility.blend` is a modelling library. World transforms in the packed catalog position its pieces in Godot. The full source clips, frame studies and landmark files stay private.
+
 ## Credits
 
 City materials use Poly Haven CC0 1K maps. [materials.py](materials.py) lists the original asset names and checks file hashes. [audio.py](audio.py) builds the procedural sound effects and music. Noto Sans HK is distributed with its OFL notice. The Windows package contains Godot's license and third-party notices.

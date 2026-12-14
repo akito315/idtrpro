@@ -91,3 +91,32 @@ def fit(clips,path):
                     start[j]=list(r.slerp(q,w).to_euler('YXZ'))
         clips[name]=poses
     if not {'walk','run','jump','fall','fight','eat','smoke','swim'}<=tracks.keys():raise ValueError('Missing protagonist capture')
+
+def plant(clips):
+    """Calculate a continuous heel support weight from actual fitted joint motion."""
+    curves={}
+    for name,frames in clips.items():
+        if name.split('_')[0] not in ('walk','run','idle'):continue
+        run=name.startswith('run')
+        posed=deepcopy(frames)
+        feet=[]
+        for f,row in enumerate(frames):
+            for j in (12,13,14,15,16,17):
+                # Symmetric filter on SO(3) respects wrap through +/-pi.
+                left,center,right=[Euler(posed[k%47][j],'YXZ').to_quaternion() for k in (f-1,f,f+1)]
+                row[j]=list(center.slerp(left.slerp(right,.5),.34).to_euler('YXZ'))
+            sample=[]
+            for i,s in enumerate((-1,1)):
+                hip=Euler(row[1],'YXZ').to_quaternion()
+                thigh=hip@Euler(row[12+i*3],'YXZ').to_quaternion()
+                shin=thigh@Euler(row[13+i*3],'YXZ').to_quaternion()
+                end=hip@Vector((s*.081,.939,0))+thigh@Vector((s*.037,-.415,0))+shin@Vector((s*.026,-.415,0))
+                sample.append(end.y-.109)
+            feet.append(sample)
+        height=np.array(feet)
+        dy=np.clip(-height.min(axis=1),-.12,.03)
+        weights=np.clip(1-(height+dy[:,None])/(.064 if run else .045),0,1)
+        for j,row in enumerate(frames):
+            row[0]=row[0]*.28+float(dy[j])*.72
+        curves[name]=(weights**2*(3-2*weights)).round(4).tolist()
+    return curves

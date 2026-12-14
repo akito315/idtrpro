@@ -25,6 +25,7 @@ func _init():
  info=JSON.parse_string(archive.read_file("catalog").get_string_from_utf8())
  plan=info.plan
  preload("motion.gd").setup(info)
+ preload("fleet.gd").setup(info)
 
 func tex(kind,part):
  return load("res://art/%s_%s.jpg"%[kind,part])
@@ -65,7 +66,19 @@ func mesh(id):
    cursor+=n
  var a=ArrayMesh.new()
  var flags=(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if arrays[Mesh.ARRAY_CUSTOM0]!=null else 0
- a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},flags)
+ var shapes:Array[Array]=[]
+ if desc.get("crush",false):
+  a.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_RELATIVE
+  for side in ["Left","Right"]:
+   a.add_blend_shape(side)
+   var shape=[]
+   shape.resize(Mesh.ARRAY_MAX)
+   shape[Mesh.ARRAY_VERTEX]=bytes_to_var(archive.read_file(str(id)+side))
+   var normals=PackedVector3Array()
+   normals.resize(arrays[Mesh.ARRAY_NORMAL].size())
+   shape[Mesh.ARRAY_NORMAL]=normals
+   shapes.append(shape)
+ a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,shapes,{},flags)
  meshes[id]=a
  return a
 
@@ -116,8 +129,9 @@ func make(parent,kind):
   out.set_meta("cast",int(kind.substr(3)))
   if not contact:
    contact=unit("surface").duplicate()
-   contact.material=ShaderMaterial.new()
-   contact.material.shader=preload("res://shaders/contact.gdshader")
+   var shadow_material=ShaderMaterial.new()
+   shadow_material.shader=preload("res://shaders/contact.gdshader")
+   contact.surface_set_material(0,shadow_material)
   var patch=MeshInstance3D.new()
   patch.mesh=contact
   patch.scale=Vector3(1.12,1.,.84)
@@ -152,15 +166,20 @@ func make(parent,kind):
   rig.prev_speed=Vector3.ZERO
   rig.bindings=[]
   for name in info.order:rig.bindings.append(skeleton.find_bone(name))
-  rig.eat=box(rig.wrist0,Vector3(0,-.105,-.041),Vector3(.093,.068,.08),"d28436")
-  rig.smoke=box(rig.wrist0,Vector3(.01,-.119,0),Vector3(.008,.088,.008),"edebe0")
-  rig.phone=box(rig.wrist0,Vector3(.019,-.083,0),Vector3(.011,.14,.072),"17202b")
+  rig.eat=make(rig.wrist0,"snackBite")
+  rig.eat.position=Vector3(0,-.105,-.041)
+  rig.smoke=make(rig.wrist0,"paperRoll")
+  rig.smoke.position=Vector3(.01,-.119,0)
+  rig.phone=make(rig.wrist0,"handset")
+  rig.phone.position=Vector3(.019,-.083,0)
   for prop in [rig.phone,rig.eat,rig.smoke]:prop.visible=false
  out.set_meta("rig",rig)
  if kind.begins_with("man"):preload("motion.gd").pose(out,0.,0.,"idle")
  return out
 
 func ground(p):
+ if east and p.x>=85.5:return .245
+ if east and p.x>=83.25:return -.13+.093*floorf((p.x-83.25)/.45)
  if east:return minf(2.77,maxf(0.,floorf(-p.x/.71)*.198)) if p.x<0 else (.53 if absf(p.y-2.)<7.2 and p.x<20.6 else -.93)
  return smoothstep(0.,33.,absf(p.y+.31*p.x+23.)-24.)*(1.75*sin(p.y*.022)*cos(.027*p.x)+1.08*sin(.034*p.x+.017*p.y)+4.7*exp(-p.distance_squared_to(Vector2(104,51))*.00095))
 

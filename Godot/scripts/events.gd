@@ -54,7 +54,7 @@ func start(id):
  if mode!=4:
   for lamp in g.lamps:lamp.visible=false
  hero=add("man0") if mode!=5 else add("auto")
- if mode==5:Fleet.occupant(g.a,hero,0,0)
+ if mode==5:d.rider=Fleet.occupant(g.a,hero,0,0)
  for ripple in g.wake:ripple.visible=false
  match mode:
   0:
@@ -337,6 +337,7 @@ func tick(dt):
  match mode:
   0:
    if int(d.time*2.7)!=int((d.time-dt)*2.7):g.music.fx("clatter")
+   Fleet.wheels(scene,1,d.dist/.38,0.)
    d.v=13.+d.dist*.013+1.75*sin(d.time*.71)
    if d.stamina<=0:finish(false,"耐力耗盡　上車頂回氣")
    d.dist+=dt*d.v
@@ -356,7 +357,8 @@ func tick(dt):
    g.cam.look_at_from_position(Vector3(d.x*2.78,6.17,6.2),Vector3(d.x,3.37,-3.22))
    if d.dist>=500:finish(true,"列車抵站")
   1:
-   d.bar=.5+.49*sin(d.time*(2.65+.117*d.n))
+   var swing=(2.65+.117*d.n)
+   d.bar=.5+.49*sin(d.time*swing+.16*sin(d.time*3.))
    d.load=maxf(0,d.load-dt*1.31)
    d.life-=dt*maxf(0,d.load-62)*.12
    Motion.pose(rival,d.time,0.,"serve")
@@ -374,6 +376,10 @@ func tick(dt):
     d.v=move_toward(d.v,16 if axis.y<0 else (0 if axis.y>0 else 7),dt*8.4)
     d.x+=axis.x*dt*7.6
    d.x=clampf(d.x,-9,9)
+   if swim:
+    d.x+=dt*.42*sin(.26*d.dist+.4)
+    if d.hit>0:g.vitals[3]=maxf(0.,g.vitals[3]-dt*1.81)
+   else:d.x+=dt*.052*d.v*sin(d.time*1.4)
    d.dist+=dt*d.v
    for i in pieces.size():pieces[i].position.z=18-fposmod(i*20-d.dist,160)
    for o in objects:
@@ -432,7 +438,12 @@ func tick(dt):
     var active=(i==0 and beat>=4) or (i==1 and beat<4)
     m.position=g.a.at(g.p+Vector2(-.95 if i==0 else .95,0))
     m.rotation.y=PI+(.31 if i==0 else -.31)
-    Motion.pose(m,beat,0.,"dance" if active else "walk")
+    var move="dance" if active else ("cheer" if combo>2 else "idle")
+    Motion.pose(m,beat,0.,move)
+    if active:
+     var accent=sin(beat*PI*2.)
+     m.position.y+=maxf(0.,accent)*.044
+     m.rotation.y+=.074*accent+(.14 if i==0 else -.14)*sin(beat*PI)
    for i in crowd.size():Motion.pose(crowd[i],beat+i*.07,0.,"dance" if phrase>=3 or combo>1 else "walk")
    g.cam.look_at_from_position(g.a.at(g.p+Vector2(.36*sin(d.time),4.55),1.38),g.a.at(g.p,1.02))
   5:
@@ -478,6 +489,7 @@ func tick(dt):
      waves[i].position=Vector3(d.x,1.24,-2.-s*13.)
      waves[i].scale=Vector3.ONE*(.67+s*2.8)
      waves[i].rotation.x=1.51
+   Fleet.sit(d.rider,0,d.time,axis.x*.31)
    Fleet.wheels(hero,0,d.dist/.249,axis.x*.31)
    hero.position.x=d.x
    hero.rotation.z=-axis.x*.11

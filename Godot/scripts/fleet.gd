@@ -15,6 +15,14 @@ static func anchor(person,i,guest=false):
  if guest:seat=Vector3(-.24,.71,.81) if i in [0,4] else Vector3(-.342,.591,.781)
  return seat+Vector3.UP*(.08-.94*person.get_meta("rig").root.scale.y)
 
+static var sockets={}
+static func setup(info):
+ for i in 8:
+  var points={}
+  for node in info.sections[["auto","taxi","truck","bike","cycle","jet","boat","coach"][i]]:
+   if node.id<0:points[node.name]=Vector3(node.m[12],node.m[13],node.m[14])
+  sockets[i]=points
+
 static func sit(person,i,t,steer=0.,pedal=0.,guest=false,amount=1.):
  Motion.pose(person,t,0.,"seat")
  var b=person.get_meta("rig")
@@ -32,6 +40,20 @@ static func sit(person,i,t,steer=0.,pedal=0.,guest=false,amount=1.):
   b["arm"+n].rotation=Vector3((.144 if guest else (.63 if riding else .41))-.16*s*steer,s*.067,s*.043)
   b["elbow"+n].rotation=Vector3(1.13 if guest else (1.026 if riding else 1.32),-s*.28,-s*.084)
   b["wrist"+n].rotation=Vector3(-.28,0,s*.19)
+  if not guest and sockets.has(i) and sockets[i].has("grip"+n):
+   var hand=sockets[i]["grip"+n]-anchor(person,i)
+   var shoe=sockets[i]["foot"+n]-anchor(person,i)
+   if i in [1,2,7]:
+    hand+=Vector3(s*.162*(cos(steer*2.)-1.),-s*.162*sin(steer*2.),0.)
+   else:hand.z+=s*steer*.26
+   if i==4:
+    shoe.y+=cycle*.106
+    shoe.z+=cos(pedal+PI*side)*.106
+   var aim=hand/b.root.scale+Vector3(0.,-.036,.073)
+   var local=b.chest.transform.affine_inverse()*(b.body.transform.affine_inverse()*aim)
+   Motion.reach(b["arm"+n],b["elbow"+n],b["wrist"+n],local,Vector3(s*.37,-1.,.36),.98)
+   Motion.reach(b["leg"+n],b["knee"+n],b["ankle"+n],b.body.transform.affine_inverse()*(shoe/b.root.scale+Vector3(0.,.097,.082)),Vector3(s*.22,.24,-1.),.93)
+ Motion.cloth(b)
  for j in Motion.joints.size():
   var q=b[Motion.joints[j]].quaternion
   b.skeleton.set_bone_pose_rotation(b.bindings[j],Quaternion.IDENTITY.slerp(q,amount))
@@ -49,10 +71,18 @@ static func init_car(g,d):
  var i=d.i
  var r=d.ob.get_meta("rig")
  d.tyres=[]
+ d.axles=[]
+ d.grip=1.
+ d.overturned=0.
+ d.braking=false
+ d.reserved=false
+ d.impact=Vector2.ZERO
+ d.last_crash=-1.
  d.rest=[]
  for j in 4:
   if r.has("wheel"+str(j)):
    var w=r["wheel"+str(j)]
+   d.axles.append({"omega":0.,"y":0.,"v":0.,"load":0.,"spin":0.})
    d.tyres.append(w)
    d.rest.append(w.position)
  d.spin=0.
@@ -99,77 +129,148 @@ static func door(ob,amount):
  var rig=ob.get_meta("rig")
  if rig.has("doorR"):rig.doorR.rotation.y=smoothstep(0.,1.,amount)*1.21
 
+static func passenger_door(ob,amount):
+ var rig=ob.get_meta("rig")
+ if rig.has("rearL"):rig.rearL.rotation.y=-smoothstep(0.,1.,amount)*1.11
+
 static func wheels(ob,i,spin,steer):
  var r=ob.get_meta("rig")
- for j in 4:
+ for j in 8:
   var name="wheel"+str(j)
   if not r.has(name):break
   r[name].rotation=Vector3(-spin,-steer if j<(2 if i in [1,2] else 1) else 0.,0.)
 
 static func suspend(g,d,dt,accel,lateral,modded):
  var i=d.i
- var ground=g.a.ground(d.p)
- var height=0.
- var fore=0.
- var bank=0.
- var count=d.rest.size()
- var levels=[]
+ var base=g.a.ground(d.p)
  var f=g.forward(d.yaw)
  var side=Vector2(-f.y,f.x)
+ var count=d.rest.size()
+ var track=TRACK[i]*(1.17 if i==0 and modded else 1.)
+ var sprung=MASS[i]*.88
+ var unsprung=(MASS[i]-sprung)/count
+ var k=sprung/count*[172.,196.,134.,214.,166.][i]
+ if modded and i==2:k*=.76
+ var damper=1.33*sqrt(k*sprung/count)
+ var tyre_k=unsprung*3260.
+ var tyre_c=unsprung*28.
+ var total=MASS[i]*9.81
+ var levels=[]
  for p in d.rest:
   var at=d.p+side*p.x-f*p.z
-  var level=g.a.ground(at)-ground+.009*sin(at.x*2.67+at.y*3.)+.004*sin(at.y*9.1)
-  levels.append(level)
-  height+=level/count
-  fore-=level*signf(p.z)*2./(WHEELBASE[i]*count)
-  bank+=level*signf(p.x)*2./(TRACK[i]*count)
- var hz=14. if i==2 else 17.
- if modded and i==2:hz=11.
- var travel=COM[i]*lateral/(9.81*TRACK[i]*(1.19 if modded and i==0 else 1.))
- var roll_target=bank+clampf(travel*.276,-.37,.37)
- if i==3:roll_target=-atan(lateral/9.81)*.78
- if i==0 and absf(travel)>.56:
-  roll_target+=signf(travel)*minf(.53,(absf(travel)-.56)*4.2)
+  levels.append(clampf(g.a.ground(at)-base,-.23,.23)+.009*sin(at.x*2.67+at.y*3.)+.004*sin(at.y*9.1))
+ var steps=maxi(1,ceili(dt*150.))
+ var step=dt/steps
+ var rig=d.ob.get_meta("rig")
+ for sub in steps:
+  var vertical=0.
+  var roll_m=0.
+  var pitch_m=0.
+  var load=0.
+  var drive_m=0.
+  for j in count:
+   var x=d.rest[j].x*track/TRACK[i]
+   var z=d.rest[j].z
+   var wheel=d.axles[j]
+   var body_y=d.heave+x*sin(d.roll)-z*sin(d.pitch)
+   var body_v=d.bounce+x*d.sway-z*d.nose
+   var travel=wheel.y-body_y
+   var spring=travel*k+(wheel.v-body_v)*damper
+   spring+=(travel-clampf(travel,-.137,.121))*k*4.
+   spring=clampf(spring,-total/count*2.,total/count*3.)
+   # Vertical hub inertia plus rubber compliance. A tire may push, never pull the road.
+   var normal=clampf(total/count+tyre_k*(levels[j]-wheel.y)-tyre_c*wheel.v,0.,total)
+   wheel.v+=step*(normal-total/count-spring)/unsprung
+   wheel.y=clampf(wheel.y+wheel.v*step,-.39,.46)
+   wheel.load=normal
+   load+=normal
+   vertical+=spring
+   roll_m+=spring*x
+   pitch_m-=spring*z
+   var surface_speed=d.speed-d.rate*x
+   var slip=surface_speed-wheel.omega*RADIUS[i]
+   var friction=normal*TIRES[i]*(.67 if g.raining else 1.)
+   var traction=clampf(slip*unsprung*48.,-friction,friction)
+   var inertia=unsprung*RADIUS[i]*RADIUS[i]*.7
+   var torque=traction*RADIUS[i]
+   if d.braking:torque-=clampf(wheel.omega*inertia*11.,-friction*.64*RADIUS[i],friction*.64*RADIUS[i])
+   wheel.omega+=step*torque/inertia
+   wheel.spin=fposmod(wheel.spin+wheel.omega*step,TAU)
+   if normal>0.:drive_m+=minf(normal,total/count*1.32)
+  d.grip=clampf(drive_m/total,.18,1.05)
+  d.bounce+=vertical/sprung*step
+  d.heave=clampf(d.heave+step*d.bounce,-.22,.27)
+  var arm=COM[i]
+  var pitch_i=sprung*WHEELBASE[i]*WHEELBASE[i]*.36
+  d.nose+=step*((pitch_m+sprung*arm*clampf(accel,-14.,11.))/pitch_i-3.*d.nose)
+  d.pitch=clampf(d.pitch+step*d.nose,-.21,.21)
+  if i==3:
+   d.sway+=step*((-atan(lateral/9.81)*.84-d.roll)*71.-d.sway*11.)
+  else:
+   var roll_i=sprung*track*track*.45
+   d.sway+=step*((roll_m+sprung*arm*lateral)/roll_i-3.4*d.sway)
+  d.roll=clampf(d.roll+step*d.sway,-.97,.97)
+ var danger=absf(lateral)*COM[i]/(9.81*track)
+ if i in [0,2,4] and danger>.46 and absf(d.speed)>4.:
   d.tip+=dt
-  if d.tip<dt*1.1:g.note("內輪離地　收油回軚")
-  if d.tip>.56:
-   d.rate*=.31
-   d.tip=0.
-   d.health=maxf(1.,d.health-11.)
-   d.roll=signf(travel)*1.39
-   g.street.speed*=.32
+  if d.tip<=dt and d==g.street.driver:g.note("內輪離地　收油回軚")
+  if d.tip>.49 and d==g.street.driver:
+   d.overturned=signf(lateral)
+   d.health=maxf(1.,d.health-17.)
+   g.street.speed=0.
    g.music.fx("crash")
- else:d.tip=maxf(0.,d.tip-2.*dt)
- var pitch_target=fore+clampf(accel*COM[i]/WHEELBASE[i]*.026,-.135,.097)
- d.bounce+=((height-d.heave)*hz*hz-1.42*hz*d.bounce)*dt
- d.heave+=d.bounce*dt
- d.nose+=((pitch_target-d.pitch)*94.-d.nose*13.)*dt
- d.pitch+=d.nose*dt
- d.sway+=((roll_target-d.roll)*76.-d.sway*10.)*dt
- d.roll+=d.sway*dt
+   g.note("翻側　按 Backspace 扶正，或者 F 落車")
+ else:d.tip=maxf(0.,d.tip-dt*1.62)
+ if d.overturned!=0.:
+  d.roll=d.overturned*1.55
+  d.sway=0.
+  d.rate=0.
+  d.slip=0.
+  d.speed=0.
+  d.heave=0.
  d.ob.rotation=Vector3(d.pitch,d.yaw,d.roll)
- d.ob.position=g.a.at(d.p,d.heave+maxf(0.,absf(d.roll)-.23)*TRACK[i]*.36)
- d.spin=fposmod(d.spin+g.street.speed*dt/RADIUS[i],TAU)
- wheels(d.ob,i,d.spin,d.steer)
+ d.ob.position=g.a.at(d.p,d.heave+maxf(0.,absf(d.roll)-.23)*track*.38)
+ d.spin=fposmod(d.spin+d.speed*dt/RADIUS[i],TAU)
+ if rig.has("steering"):rig.steering.rotation.z=-d.steer*2.
  for j in count:
   var p=d.rest[j]
-  var target=levels[j]-d.heave-p.x*sin(d.roll)+p.z*sin(d.pitch)
-  d.tyres[j].position.y=p.y+clampf(target,-.136,.138)
+  var w=d.axles[j]
+  var off=clampf(w.y-d.heave-p.x*sin(d.roll)+p.z*sin(d.pitch),-.151,.141)
+  var leading=j<(2 if i in [1,2] else 1)
+  var turn=atan(tan(d.steer)/(1.-p.x*tan(d.steer)/WHEELBASE[i])) if leading else 0.
+  d.tyres[j].rotation=Vector3(-w.spin,-turn,0.)
+  d.tyres[j].position.y=p.y+off
+  rig["strut"+str(j)].scale.y=1.-off/.33
+ for name in ["stop0","stop1"]:
+  if rig.has(name):rig[name].visible=d.braking
 
-static func contact(a,b):
- # Separating axes of the two moving footprints.
+static func overlap(a,b):
  var delta=b.p-a.p
- if delta.length_squared()>42:return false
+ if delta.length_squared()>42.:return Vector2.ZERO
  var f=Vector2(-sin(a.yaw),-cos(a.yaw))
  var t=Vector2(-sin(b.yaw),-cos(b.yaw))
+ var least=INF
+ var direction=Vector2.ZERO
  for axis in [f,f.orthogonal(),t,t.orthogonal()]:
-  var ra=absf(axis.dot(f))*LENGTH[a.i]+absf(axis.cross(f))*TRACK[a.i]*.53
-  var rb=absf(axis.dot(t))*LENGTH[b.i]+absf(axis.cross(t))*TRACK[b.i]*.53
-  if absf(axis.dot(delta))>ra+rb:return false
- return true
+  var ra=absf(axis.dot(f))*LENGTH[a.i]+absf(axis.cross(f))*TRACK[a.i]*.55
+  var rb=absf(axis.dot(t))*LENGTH[b.i]+absf(axis.cross(t))*TRACK[b.i]*.55
+  var depth=ra+rb-absf(axis.dot(delta))
+  if depth<=0.:return Vector2.ZERO
+  if depth<least:
+   least=depth
+   direction=axis if axis.dot(delta)>=0. else -axis
+ return direction*(least+.003)
 
-static func dent(g,d):
+static func contact(a,b):
+ return overlap(a,b)!=Vector2.ZERO
+
+
+static func dent(g,d,side=0.):
  var rig=d.ob.get_meta("rig")
+ if rig.chassis.get_blend_shape_count()>=2:
+  for j in 2:
+   var damage=clampf((100.-d.health)/64.,0.,1.)*(1. if side==0. or (side>0.)==(j==1) else .29)
+   rig.chassis.set_blend_shape_value(j,maxf(damage,rig.chassis.get_blend_shape_value(j)) if d.health>0 else 0.)
  if rig.has("bumper"):
   rig.bumper.position.z+=.075
   rig.bumper.rotation.z+=randf_range(-.11,.11)
@@ -184,6 +285,10 @@ static func dent(g,d):
    tween.tween_callback(loose.queue_free)
  if d.health<68 and rig.has("lamps"):rig.lamps.visible=false
  if d.health<=0:
+  if d!=g.street.driver:
+   d.health=100.
+   d.speed=0.
+   d.wait=0.
   if rig.has("lamps"):rig.lamps.visible=true
   if rig.has("bumper"):
    rig.bumper.position.z=-[1.309,2.08,2.8][d.i]

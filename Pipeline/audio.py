@@ -53,3 +53,29 @@ init(6.)
 buf[:]=np.convolve(rng.normal(0,.34,len(buf)),np.ones(5)/5,'same')
 for i in range(895):strike(rng.random()*5.94,1700+rng.random()*600,.035,.008,70,.21)
 save('rainfall')
+
+# Two ambient beds are crossfaded near water. Integer harmonics and periodic modulation
+# keep the low engines and the current continuous over the twelve-second loop.
+for site in ['passage','current']:
+ init(12)
+ n=len(buf)
+ t=np.arange(n)/sr
+ hiss=rng.standard_normal(n)
+ def lowpass(size):
+  return np.convolve(np.pad(hiss,size//2,mode='wrap'),np.ones(size)/size,'valid')
+ if site=='passage':
+  buf[:]=.31*lowpass(81)
+  for j in range(3):
+   u=t*np.pi*2/12+2.1*j
+   phase=(48+j*11)*t*2*np.pi+41*np.cos(u)
+   buf+=np.maximum(0.,np.sin(u))**2*(.074*np.sin(phase)+.055*np.sin(phase*2)+.043*lowpass(11))
+  for at in [1.5,5.15,5.36,9.31]:
+   for f in [335,434]:strike(at,f,.062,.115,21,.05)
+ else:
+  buf[:]=(.43+.22*np.sin(t*np.pi*.5)+.096*np.sin(t*np.pi*2/3))*lowpass(21)
+  for j in range(34):strike(rng.uniform(.1,11.45),rng.uniform(280,730),.028,.053,110,.82)
+ save(site)
+init(.88)
+for k in range(11):
+ strike(k*.061,369+k*21,.092,.051,126,.61)
+save('skid')

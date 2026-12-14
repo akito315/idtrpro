@@ -13,3 +13,4 @@
 - 下次收到 GEN 時以 Docs/NEXT.md 為完整待整清單。主角只有外觀模型合格，未有正式名字，八段動作原片都要先入 Blender 做動捕。所有 3D 模組一律先在 Blender 製作或整理，再由助手整合，最後交 Godot。全部載具重新建模，行駛車輛須有可見操作員。NPC 按職業、能力、性格自由行動。米提河同恒河均要支援自由游水。
 
 - v0.8.0 已進行一輪開發，未試玩或驗收。下一輪 GEN 先讀 Docs/CHECKLIST.md 最新剩餘項同 Docs/NEXT.md。請勿將匯出成功當作畫質、物理或玩法已獲接納。
+- v0.9.0 已改動六項 REVIEW，已匯出但未遊玩驗收。留意工場同車輛分件跟 Blender 匯出，重建時按 cast → district → workshop（包含 streets）→ pack 次序。下一輪仍然等玩家叫 GEN。

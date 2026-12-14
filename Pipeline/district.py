@@ -14,8 +14,24 @@ catalog['sections']={k:parts[k] for k in keep}
 # Keep the guard rails over the bridge decks and at the map perimeter.
 plan=catalog['plan']
 plan['solids']=[b for b in plan['solids'] if b['type']!='wall' or b['d']>.50]
+# Batched back-lane shells in the original city are replaced with open rooms.
+shops=[l for l in plan['lots'] if l['kind']==3]
+def back_lane(node):
+    if node['id']<0 or abs(node['m'][12])>.001:return False
+    source=catalog['meshes'][node['id']]
+    if source['type'] not in ('stone','metal','window'):return False
+    vertices=np.frombuffer(data,'f',source['attrs']['pos'],source['start']).reshape(-1,3)
+    if len(vertices)<700:return False
+    inside=np.zeros(len(vertices),bool)
+    for lot in shops:
+        x=vertices[:,0]-lot['x'];z=vertices[:,2]-lot['z']
+        inside|=(abs(x*lot['c']-z*lot['s'])<lot['w']+1.)&(abs(x*lot['s']+z*lot['c'])<lot['d']+1.)
+    return inside.all()
+parts['city'][:]=[n for n in parts['city'] if not back_lane(n)]
+plan['solids']=[b for b in plan['solids'] if not any(abs(b['x']-lot['x'])<.01 and abs(b['z']-lot['z'])<.01 for lot in shops)]
 output=(dst/'mesh.bin').open('wb')
 processed={}
+roofs={}
 library=catalog['meshes'];catalog['meshes']=[]
 def rebuild(i):
     item=library[i];attrs={}
@@ -56,6 +72,12 @@ def rebuild(i):
     faces=np.empty(len(me.loops),dtype='i')
     me.loops.foreach_get('vertex_index',faces)
     attrs['idx']=faces
+    if item['type'] in ('plaster','metal','marble','brick','ironSheet','aged','stone','trim','window') and len(idx):
+        a,b,c=pos[idx].transpose(1,0,2)
+        area=abs((b[:,0]-a[:,0])*(c[:,2]-a[:,2])-(b[:,2]-a[:,2])*(c[:,0]-a[:,0]))
+        area*=((abs(a[:,1]-b[:,1])<.18)&(abs(a[:,1]-c[:,1])<.18)&(a[:,1]>1.65))
+        q=int(np.argmax(area))
+        if area[q]>.8:roofs[len(catalog['meshes'])]=(float(area[q]),float(a[q,1]))
     item['start']=output.tell()
     item['attrs']={}
     for key,array in attrs.items():
@@ -70,6 +92,11 @@ for section in catalog['sections'].values():
         if i<0:continue
         if i not in processed:processed[i]=rebuild(i)
         node['id']=processed[i]
+for lot in plan['lots']:
+    match=[roofs[n['id']] for n in parts['city'] if n['id'] in roofs and abs(n['m'][12]-lot['x'])<.01 and abs(n['m'][14]-lot['z'])<.01]
+    if match:
+        size=max(k[0] for k in match)
+        lot['roof']=max(h for a,h in match if a>size*.68)
 output.close()
 (dst/'mesh.json').write_text(json.dumps(catalog,separators=(',',':')))
 for name in ('branches.png','lettering.png','actors.bin','actors.json','Tailor.png'):

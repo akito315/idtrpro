@@ -8,7 +8,7 @@ const GAMES=["外掛火車跑酷","街頭小食","恒河 100 米","河上電單�
 const TASKS=["一滴不漏","臨時男主角","最後一卷","全城逃走中","市集速遞","的士生意","環城挑戰"]
 const VENUES=["station","bazaar","post","drive","kala","gate","tea","bkc","film","art","mill","one","fort"]
 const PLACES={"bazaar":"達拉維市集","bkc":"BKC 金融區","fort":"Sion 山丘","drive":"Jio 河畔","park":"自然公園","station":"Sion 車站","d":"達拉維西","rail":"Kurla","art":"藝術中心","mall":"Bandra East"}
-var data={"explored":[],"stamps":0,"paid":0,"score":0,"record":0,"mods":{},"reels":0,"stories":0,"events":0,"best":{},"combo":0,"offset":0,"deal":false,"jobs":0}
+var data={"workshops":0,"favours":0,"explored":[],"stamps":0,"paid":0,"score":0,"record":0,"mods":{},"reels":0,"stories":0,"events":0,"best":{},"combo":0,"offset":0,"deal":false,"jobs":0}
 var ganga=PackedByteArray()
 var fog=PackedByteArray()
 var open_count=0
@@ -63,9 +63,9 @@ func _init(info,testing):
 
 func merge(old):
  data.gangaSeals=int(data.get("gangaSeals",0))|int(old.get("gangaSeals",0))
- for k in ["stamps","reels","stories","events","jobs"]:
+ for k in ["stamps","reels","stories","events","jobs","workshops"]:
   data[k]=int(data[k])|int(old.get(k,0))
- for k in ["paid","record","score","combo"]:data[k]=max(data[k],old.get(k,0))
+ for k in ["paid","record","score","combo","favours"]:data[k]=max(data[k],old.get(k,0))
  for k in old.get("best",{}):
   var score=old.best[k]
   data.best[k]=max(score,data.best.get(k,0)) if k=="dance" else min(score,data.best.get(k,INF))

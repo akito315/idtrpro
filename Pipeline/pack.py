@@ -15,7 +15,7 @@ for item in cast['meshes']:
  item['start']+=len(data)
  m['meshes'].append(item)
 data+=(src/'actors.bin').read_bytes()
-m.update(order=cast['order'],clips=cast['clips'])
+m.update(order=cast['order'],clips=cast['clips'],contacts=cast['contacts'])
 shutil.copyfile(src/'lettering.png' ,root/'signs.png')
 shutil.copyfile(src/"branches.png",root/"branches.png")
 shutil.copyfile(src/'Tailor.png',root/'Tailor.png')
@@ -43,6 +43,9 @@ with zipfile.ZipFile(root/'city.pak','w',zipfile.ZIP_DEFLATED,compresslevel=5) a
   if 'bones' in raw:chunks.extend([raw['bones'].tobytes(),raw['weights'].tobytes()])
   if 'details' in raw:chunks.append(block(raw['details'].reshape(-1,2),35))
   if 'field' in raw:chunks.append(raw['field'].tobytes())
+  if 'Left' in raw:
+   item['crush']=True
+   for side in ('Left','Right'):pack.writestr(str(i)+side,block(raw[side].reshape(-1,3),36))
   item['size']=list(map(len,chunks))
   item['radius']=float(max(np.ptp(p,axis=0)))
   pack.writestr(str(i),b''.join(chunks))

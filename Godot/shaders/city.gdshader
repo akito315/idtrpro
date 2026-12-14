@@ -9,6 +9,9 @@ uniform int family;
 uniform vec4 expression;
 uniform vec3 lag;
 uniform vec2 knee_plane;
+uniform vec2 gaze;
+uniform vec3 knee_left;
+uniform vec3 knee_right;
 uniform float wetness=0.;
 uniform float rain=0.;
 uniform float metres=3.0;
@@ -27,7 +30,9 @@ void vertex(){
   // Vertical deltas match the Lids, Smile and Brows keys on the Blender rig.
   VERTEX.y+=dot(CUSTOM0.xyz,expression.xyz);
   float weight=max(0.,CUSTOM0.w);
-  float strand=max(0.,-CUSTOM0.w);
+  float strand=CUSTOM0.w>=-1.0?max(0.,-CUSTOM0.w):0.;
+  if(CUSTOM0.w<=-4.)VERTEX.y-=.011*gaze.y*(-4.-CUSTOM0.w);
+  else if(CUSTOM0.w<=-2.)VERTEX.x+=.002*gaze.x*(-2.-CUSTOM0.w);
   float wind=sin(expression.w*2.37+VERTEX.y*8.+VERTEX.x*12.);
   VERTEX.xz+=weight*(lag.xz+vec2(.015,.009)*wind);
   VERTEX.y+=weight*(abs(lag.x)*.22+abs(lag.z)*.26+.005*wind);
@@ -35,6 +40,14 @@ void vertex(){
   float knee=mix(knee_plane.x,knee_plane.y,smoothstep(-.04,.04,VERTEX.x));
   float fold=weight*(1.-smoothstep(.10,.38,abs(VERTEX.y-.51)))*(1.-smoothstep(-.04,.0,VERTEX.z));
   VERTEX.z-=fold*max(0.,knee+VERTEX.z+.045)*.87;
+  if(weight>.001){
+   for(int i=0;i<2;i++){
+    vec3 centre=i==0?knee_left:knee_right;
+    vec3 radial=VERTEX-centre;
+    float dist=length(radial);
+    VERTEX+=radial/max(.001,dist)*max(.0,.103-dist)*smoothstep(.02,.16,weight);
+   }
+  }
   VERTEX.xz+=strand*(lag.xz*.04+.0028*vec2(wind,cos(expression.w*2.14)));
  }
  vec3 pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
@@ -109,7 +122,11 @@ void fragment(){
    col=mix(coat,brick*.92,family==1?.84:chips*facing*.72);
    col*=1.-.27*runoff-.37*foot;
    col=mix(col,vec3(.174,.205,.091),.43*foot*weather.b*facing);
-   rough=mix(rough,.39,foot*.38);
+   vec2 trickle=vec2(metric.x*2.8+.08*sin(metric.y*8.),metric.y*.24);
+   float streak=smoothstep(.54,.78,texture(wear,trickle).r)*runoff;
+   col*=1.-.16*streak;
+   bump.xy*=1.+chips*.54;
+   rough=mix(rough,.39,foot*.38+streak*.26);
   }else if(family==2){
    col=mix(col*(.62+.49*variation),look,.32);
    vec2 q=abs(fract(metric*vec2(.645,.848))-.5);
@@ -171,7 +188,7 @@ void fragment(){
    float scum=texture(wear,drift).b;
    float patch=texture(wear,drift*.37).g;
    float eddy=texture(pigment,wp+drift*2.2).g;
-   float edge=1.-smoothstep(.2,5.8,abs(P.x)+scum*2.);
+   float edge=1.-smoothstep(.2,5.8,min(abs(P.x),abs(84.15-P.x))+scum*2.);
    col=mix(vec3(.119,.158,.083),vec3(.35,.243,.103),patch*1.38-eddy*.32);
    float film=smoothstep(.51,.697,patch*.5+scum*.26+eddy*.21+.18*edge);
    col=mix(col,vec3(.64,.55,.354),film);
@@ -182,7 +199,15 @@ void fragment(){
  }else if(family==10){
   col*=.89+.18*sin(P.x*6.2+P.y*3.4);
   extra=col*.108;
- }else if(family==11){rough=.31;METALLIC=.21;}
+ }else if(family==11){
+  float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+  float film=texture(wear,loc.xz*.82+loc.y*.38).r;
+  float dirt=(1.-smoothstep(.03,.73,loc.y))*smoothstep(.33,.8,film);
+  rough=.29+.23*dirt-.092*rain;
+  METALLIC=.24;
+  col=mix(col,vec3(.21,.137,.088),.34*dirt);
+  extra+=vec3(.18,.202,.245)*rim*(1.-.71*dusk);
+ }
  else if(family==12){
   float rust=smoothstep(.63,.71,texture(wear,st).g);
   col=mix(col,vec3(.43,.192,.081),rust*.51);
@@ -210,8 +235,8 @@ void fragment(){
   SPECULAR=mix(.17,.27,skin);
   rough=mix(rough,.64+.19*wash,hair);
   SPECULAR=mix(SPECULAR,.16,hair);
-  rough=mix(rough,.39,cornea);
-  SPECULAR=mix(SPECULAR,.13,cornea);
+  rough=mix(rough,.19,cornea);
+  SPECULAR=mix(SPECULAR,.38,cornea);
   col*=mix(1.,.94,cornea);
   col*=.957+.071*pores+.036*micro;
   vec3 strands=texture(relief,fabric*vec2(8.,1.4)).xyz*2.-1.;

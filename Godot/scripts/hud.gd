@@ -63,6 +63,7 @@ func choose(pos):
   else:g.activate(i)
   return
 func direct(k):
+ g.street.favour.clear()
  if g.job>=0:g.end_task(false,"已更改路線")
  g.objective=k
  g.toggle("")
@@ -103,7 +104,7 @@ func menu():
  if g.panel=="map":
   show_map(true,x+29,y+74)
   word(x+818,y+104,"瓦拉納西  /  GANGES" if g.east else "孟買  /  MUMBAI",23,GOLD)
-  word(x+818,y+137,"點圖示或行程設定目的地",17,MUTED)
+  word(x+818,y+137,"工場 %d / 12　路人委託 %d"%( [g.atlas.count(g.data.workshops),g.data.favours] ),17,MUTED)
   var list=[2,13] if g.east else range(14)
   for j in list.size():
    var i=list[j]
@@ -122,6 +123,7 @@ func menu():
  if g.job>=0:button(x+842,y+374,378,44,"取消行程",-4,RED)
  word(x+32,y+506,"WASD　移動　　Shift　跑　　空白鍵　跳／響號　　F　上落車　　E　互動　　T　買奶茶　　1 至 6　動作",18)
  word(x+32,y+541,"滑鼠右鍵拖動　轉鏡頭　　G　鳥瞰　　N　日夜　　U　改車　　R　電台　　V　靜音　　F11　全螢幕",18,MUTED)
+ word(x+32,y+610,"I　路人互動／工場服務　　 Delete　放棄路人委託　　 Backspace　扶正翻側車輛",16,MUTED)
  word(x+32,y+581,"累計消費 ₹%d　　突圍紀錄 %.1f 秒　　擦身 %d 分　　熱舞最高連擊 %d"%[g.data.paid,g.data.record,g.data.score,g.data.combo],18,BLUE)
  button(x+32,y+628,368,56,"設定　／　TEST MODE",-7,GOLD)
  button(x+437,y+628,368,56,"M　地圖與導航",-6,BLUE)
@@ -228,6 +230,12 @@ func _draw():
  elif not st.driver and g.near_boat():hint="F　上船"
  elif g.afloat:hint="自由游泳　Shift 加速" if g.dizzy<.22 else "污染水域　盡快上岸"
  elif st.driver:hint="F　落車　　C　車內鏡頭　　U　改裝　　空白鍵　響號"
+ if not st.favour.is_empty():
+  rect(30,28,419,89)
+  word(50,62,("送返委託人" if st.favour.collected else st.favour.title)+"　%d m"%g.p.distance_to(st.favour.to),21,GOLD)
+  word(50,95,"剩 %.0f 秒　I 交收　Delete 放棄"%st.favour.remaining,17)
+ elif g.job<0 and st.nearby_person():hint="I　同路人互動　　 "+hint
+ if st.favour.is_empty() and st.workshop()>=0:hint="I　維修車身　₹480" if st.driver else "I　工場飲茶休息　₹25"
  if g.msg>0:hint=g.message
  rect(w*.5-307,h-84,614,50)
  center(w*.5,h-51,hint,19)
@@ -239,6 +247,7 @@ func _draw():
   if g.job>=0:
    sub="%d / %d　　 %.0f 秒"%[g.stage+1,g.STEPS[g.job].size(),g.timer]
    if g.job==0:sub+="　咖哩 %d%%"%g.soup
+   if g.job==5:sub+="　舒適度 %d%%"%g.comfort
    if g.job==1:
     sub+="　入格按空白鍵"
     rect(30,117,419,29)

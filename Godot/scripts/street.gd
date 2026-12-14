@@ -37,6 +37,7 @@ var origin=Vector2.ZERO
 var flee=0.
 var passing=0
 var stall=0.
+var skid=0.
 var last_deal=false
 
 func _init(game):
@@ -93,6 +94,20 @@ func _init(game):
   var q=g.atlas.point(k)
   ob.position=g.a.at(q)
   cattle.append({"home":q,"p":q,"ob":ob,"timer":randf()*22,"hit":0.})
+ for shop in g.a.plan.workrooms:
+  var ob=g.a.make(g.city,"man"+str([4,12,20,13][int(shop[4])%4]))
+  var loc=Vector2(shop[0],shop[1])+Vector2(.65,-shop[3]+1.48).rotated(-shop[2])
+  ob.position=g.a.at(loc)
+  ob.rotation.y=shop[2]+PI
+  resident(ob,"stretch" if int(shop[4])%2 else "phone")
+  var lamp=OmniLight3D.new()
+  g.city.add_child(lamp)
+  lamp.position=g.a.at(Vector2(shop[0],shop[1]),2.95)
+  lamp.light_color=Color("ffdfb6")
+  lamp.light_energy=1.84
+  lamp.omni_range=4.61
+  lamp.distance_fade_enabled=true
+  lamp.distance_fade_begin=34.
  for pair in local_cast:resident(pair[0],pair[1])
  for ob in market:resident(ob,"plaza")
  for i in 3:waves.append(g.a.ring(g.city,Vector3.ZERO,1.,"ffbf57"))
@@ -120,7 +135,7 @@ func close_car():
  var distance=3.6
  for d in cars:
   var r=d.p.distance_to(g.p)
-  if r<distance and d.speed<6:
+  if r<distance and absf(d.speed)<6. and not d.reserved:
    best=d
    distance=r
  return best
@@ -130,7 +145,11 @@ func board(d):
  if d==null:
   g.note("行近停低或慢駛嘅車，再按 F")
   return
- if exiting>0:return
+ if exiting>0 or d.reserved:return
+ if d.overturned!=0.:
+  d.overturned=0.
+  d.roll=0.
+  d.tip=0.
  if d.person:
   wanted(1)
   release_driver(d,false)
@@ -156,6 +175,9 @@ func garage(i):
  exiting=0.
  parked=null
  if driver:
+  for h in people:
+   if h.get("ride")==driver:abandon(h)
+   if h.get("taxi")==driver:passenger(h,30.)
   driver.ob.queue_free()
   cars.erase(driver)
  var q=g.p
@@ -226,6 +248,7 @@ func sound():
  for d in people+cars:
   var diff=d.p-g.p
   if diff.length()>14 or diff.normalized().dot(g.forward(g.yaw))<.18:continue
+  if d.has("taxi"):continue
   if d.has("run"):scatter(d,g.p)
   elif d!=driver:
    if d.i==3:d.duck=1.6
@@ -249,12 +272,20 @@ func chase(dt):
   var j=cops.size()
   var kind=["police","cycle","man7","police","block"][j]
   var ob
-  if j==4:
-   ob=Node3D.new()
-   g.city.add_child(ob)
-   for k in 8:g.a.box(ob,Vector3(k*.42-1.48,.52,0),Vector3(.42,.85,.32),"f37423" if k%2 else "e6d9ba")
-  else:ob=g.a.make(g.city,kind)
+  ob=g.a.make(g.city,"roadblock" if j==4 else kind)
   var q=g.atlas.point(g.atlas.nearest(g.p+g.forward(g.yaw)*(26. if j==4 else -21.)))
+  if j!=4:
+   var best=INF
+   for k in g.atlas.ids:
+    var point=g.atlas.point(k)
+    var ray=point-g.p
+    if ray.length()<15. or ray.length()>89.:continue
+    var cost=absf(ray.length()-26.)+maxf(0.,ray.normalized().dot(g.forward(g.view)))*60.
+    for other in cops:
+     if point.distance_squared_to(other.p)<49.:cost+=44.
+    if cost<best:
+     best=cost
+     q=point
   if q.distance_to(g.p)<10:q=g.atlas.point(g.atlas.net[g.atlas.nearest(q)].pick_random())
   if j in [0,1,3]:Fleet.occupant(g.a,ob,4 if j==1 else 1,27 if j==3 else 23)
   cops.append({"ob":ob,"p":q,"i":j,"step":0.})
@@ -270,14 +301,33 @@ func chase(dt):
    var run=[15.,10.,8.7,18.][d.i]
    for c in cattle:
     if c.p.distance_to(d.p)<2.7:run=.8
-   d.p=g.atlas.slide(d.p,move*run*dt,.51)
+   var chase_pos=g.atlas.slide(d.p,move*run*dt,.51)
+   if g.atlas.depth(chase_pos)<.31:d.p=chase_pos
    d.ob.rotation.y=g.angle(move)
    d.step+=dt*13
+   if d.i!=2:
+    var proxy={"p":d.p,"yaw":d.ob.rotation.y,"i":4 if d.i==1 else 1}
+    for car in cars:
+     if car.p.distance_squared_to(d.p)>35.:continue
+     var separation=Fleet.overlap(proxy,car)
+     if separation==Vector2.ZERO:continue
+     var safe=g.atlas.slide(d.p,-separation,.57)
+     if g.atlas.depth(safe)<.28:
+      d.p=safe
+      proxy.p=safe
+     if car==driver and absf(speed)>6.:
+      speed=move_toward(speed,0.,dt*21.)
+      if collision<=0.:
+       collision=.41
+       driver.health=maxf(1.,driver.health-4.)
+       Fleet.dent(g,driver)
+       g.music.fx("crash")
    if d.i in [0,1,3]:Fleet.wheels(d.ob,4 if d.i==1 else 1,d.step*3.,0.)
    if d.i==2:Motion.pose(d.ob,g.time,1.85,"walk",d.step)
   elif dist<2.45:speed=move_toward(speed,0,98*dt)
   d.ob.position=g.a.at(d.p)
-  if dist<2.6:close=true
+  var radius=2.6 if d.i==2 or not driver else Fleet.LENGTH[driver.i]+(1.54 if d.i==1 else 2.51)
+  if d.i!=4 and d.p.distance_to(g.p)<radius and not g.afloat and absf(speed)<3.8:close=true
  arrest=clampf(arrest+(dt if close else -dt*2),0.,3.)
  if arrest>2.45:
   caught+=1
@@ -292,6 +342,8 @@ func chase(dt):
 func traffic(dt):
  for d in cars:
   if d==driver or d.target=="" or not d.person:continue
+  var old_yaw=d.yaw
+  var old_speed=d.speed
   var nearby=d.p.distance_squared_to(g.p)
   d.ob.visible=nearby<160.*160.
   if d.has("beam"):d.beam.visible=g.night and nearby<260. and d.health>68.
@@ -320,7 +372,7 @@ func traffic(dt):
     else:limit=minf(limit,maxf(0,(ahead-3.45)*1.38))
    for o in people:
     var gap=o.p-d.p
-    if o.dead or o.get("onboard",false):continue
+    if o.dead or o.get("onboard",false) or o.has("taxi"):continue
     if gap.length_squared()<(9 if d.temper==1 else 25) and gap.dot(f)>0 and absf(gap.dot(right))<1.34:
      limit=0.
      if d.speed>3 and o.run<=0 and o.down<=0:scatter(o,d.p)
@@ -329,6 +381,9 @@ func traffic(dt):
     if gap.length_squared()<(6. if d.temper==1 else 18.) and gap.dot(f)>0 and absf(gap.dot(right))<1.34:limit=0.
    if limit<1. and d.speed>5. and d.p.distance_squared_to(g.p)<170 and randf()<dt*.64:g.music.fx("beep")
   if d==ride and (stopping or travel<.83):limit=0.
+  if d.get("dropoff",0.)>0:
+   d.dropoff-=dt
+   limit=0.
   d.wait=(d.wait+dt if limit<.9 and d!=ride else 0.)
   if d.wait>3:
    if d.p.distance_to(g.p)<16:g.music.fx("beep")
@@ -355,13 +410,15 @@ func traffic(dt):
    d.target=g.atlas.nearest(d.p)
   d.ob.position=g.a.at(d.p)
   d.ob.rotation.y=d.yaw
-  d.spin=fposmod(d.spin+dt*d.speed/Fleet.RADIUS[d.i],TAU)
-  if d.p.distance_squared_to(g.p)<1400:
-   Fleet.wheels(d.ob,d.i,d.spin,d.side*.1)
-   if d.i==4:Fleet.sit(d.person,d.i,g.time,0.,d.spin*.41)
-   if d!=ride and d.speed<.24 and d.wait>1.6 and d.temper==4 and d.person:release_driver(d,false,true)
+  if d.p.distance_squared_to(g.p)<1600.:
+   d.steer=clampf(-angle_difference(d.yaw,old_yaw)*.21/maxf(dt,.001),-.47,.47)
+   d.braking=old_speed>d.speed
+   Fleet.suspend(g,d,dt,(d.speed-old_speed)/maxf(dt,.001),d.speed*angle_difference(d.yaw,old_yaw)/maxf(dt,.001),false)
+   if d.p.distance_squared_to(g.p)<270. or d.i==4:Fleet.sit(d.person,d.i,g.time,d.steer,d.spin*.41)
+   if d!=ride and not d.guest and d.speed<.24 and d.wait>1.6 and d.temper==4 and d.person:release_driver(d,false,true)
 
 func tick(dt):
+ update_favour(dt)
  collision=maxf(0.,collision-dt)
  horn=maxf(0.,horn-dt*1.47)
  for i in 3:
@@ -389,6 +446,9 @@ func tick(dt):
  var f=g.forward(g.yaw)
  for h in people:
   if h.get("onboard",false):continue
+  if h.has("taxi"):
+   passenger(h,dt)
+   continue
   if h.dead and h.down<=0:
    h.ob.visible=false
    continue
@@ -396,8 +456,17 @@ func tick(dt):
    h.ob.visible=false
    continue
   var gap=h.p-g.p
+  if driver and not h.dead and h.down<=0. and absf(speed)<=3.1 and absf(gap.cross(f))<SIZE[driver.i]+.25 and absf(gap.dot(f))<Fleet.LENGTH[driver.i]+.19:
+   var evade=Vector2(-f.y,f.x)*(1. if gap.dot(Vector2(-f.y,f.x))>=0. else -1.)
+   var next=g.atlas.slide(h.p,evade*dt*2.7,.24)
+   if g.atlas.depth(next)<.22:h.p=next
+   if speed*gap.dot(f)>0.:speed=move_toward(speed,0.,dt*21.)
+   if not h.has("ride") and h.run<=0.:
+    h.away=evade
+    h.run=.75
   if driver and not h.dead and abs(speed)>3.1 and h.down<=0 and absf(gap.cross(f))<SIZE[driver.i]+.27 and absf(gap.dot(f))<([1.47,2.15,2.85,1.23,1.6][driver.i]+.2):
    h.dead=abs(speed)>=13.2
+   if h.has("ride"):abandon(h)
    h.down=33. if h.dead else 6.
    h.away=f*sign(speed)
    h.run=.28
@@ -419,8 +488,8 @@ func tick(dt):
    h.ob.visible=false
    continue
   h.ob.visible=gap.length_squared()<60*60
-  if not h.has("ride") and h.get("job","")=="" and h.run<=0 and h.pause>0 and h.ob.visible:
-   var licenses={12:[0,4],24:[3],4:[2],18:[1],16:[4]}
+  if h!=favour.get("client") and not h.has("ride") and h.get("job","")=="" and h.run<=0 and h.pause>0 and h.ob.visible:
+   var licenses=Wardrobe.LICENCE
    var types=licenses.get(h.ob.get_meta("cast"),[])
    if not types.is_empty() and randf()<dt*.82:
     for car in cars:
@@ -436,11 +505,22 @@ func tick(dt):
      h.pause=0.
      break
   if h.has("ride") and handle_driver(h,dt):continue
+  if h==favour.get("client") and h.run<=0:
+   h.ob.position=g.a.at(h.p)
+   if h.ob.visible:
+    h.ob.rotation.y=g.angle(h.p.direction_to(g.p))
+    Motion.pose(h.ob,g.time,0.,"wave" if favour.collected else "point")
+   continue
   if h.get("job","")!="" and h.run<=0:
    if h.p.distance_to(h.s)<.42:
     if h.ob.visible:
      var activity=h.job
      if activity=="plaza":activity="dance" if g.night else Wardrobe.idle(h.ob.get_meta("cast"))
+     var slot=int((g.time+h.phase)/5.)
+     if slot%3==2:activity=Wardrobe.SOCIAL[int(slot/3)%Wardrobe.SOCIAL.size()]
+     if h.pause>0.:
+      h.pause-=dt
+      activity=h.get("activity",activity)
      Motion.pose(h.ob,g.time+h.phase,0.,activity,fposmod(g.time*.48,1.))
     continue
    h.t=h.s
@@ -453,26 +533,8 @@ func tick(dt):
     Motion.pose(h.ob,g.time,0.,style,beat)
    continue
   if h.p.distance_to(h.t)<.72:
-   h.pause=randf_range(1.1,3.6)
-   var activity=Wardrobe.idle(h.ob.get_meta("cast"))
-   h.activity=[activity,activity,"idle","phone","stretch","bow","wave","eat","point"].pick_random()
-   if h.ob.get_meta("cast") in [23,27]:h.activity=["idle","point","guard","phone"].pick_random()
-   if g.raining:h.activity="shield"
-   var next=g.atlas.nearest(h.t)
-   var options=g.atlas.net[next]
-   var role=h.ob.get_meta("cast")
-   if role in [23,27] or randf()<.26:
-    var tmp=h.t
-    h.t=h.s
-    h.s=tmp
-   else:
-    h.s=h.p
-    var dest=options.pick_random()
-    if role in [18,19,24] and randf()<.68:
-     var path=g.atlas.route(h.p,"station" if g.night else ("school" if role==24 else "one"))
-     if path.size()>1:dest=g.atlas.nearest(path[1])
-    var route=g.atlas.point(dest)-g.atlas.point(next)
-    h.t=g.atlas.point(dest)+route.normalized().orthogonal()*randf_range(1.4,3.4)*[-1,1].pick_random()
+   routine(h)
+   if h.has("taxi"):continue
   var vel=h.away*4.5 if h.run>0 else h.p.direction_to(h.t)*h.speed
   var next_pos=g.atlas.slide(h.p,vel*dt,.25)
   if next_pos.distance_squared_to(h.p)<.0000001 or g.atlas.depth(next_pos)>.27:
@@ -486,25 +548,20 @@ func tick(dt):
   h.phase+=dt*vel.length()*3.54
   Motion.pose(h.ob,g.time,vel.length()*.73,"shield" if h.run>1.48 and h.ob.get_meta("cast")==4 else ("dodge" if h.run>1.3 else "walk"),fposmod(h.phase,1.) if h.run>1.48 else h.phase)
  chase(dt)
+ resolve_traffic(dt)
  if not driver:return
- for o in cars+cattle:
-  if o==driver or collision>0 or abs(speed)<2.4:continue
-  if o.has("hit"):
-   var sep=o.p-g.p
-   if absf(sep.cross(f))>SIZE[driver.i]+.48 or absf(sep.dot(f))>Fleet.LENGTH[driver.i]+.58 or o.hit>0:continue
-   o.hit=2.
-   wanted(1)
-  else:
-   if not Fleet.contact(driver,o):continue
-   var impulse=absf(speed-o.speed*f.dot(g.forward(o.yaw)))*Fleet.MASS[driver.i]/(Fleet.MASS[o.i]+Fleet.MASS[driver.i])
-   o.health-=impulse*1.42
-   o.p=g.atlas.slide(o.p,f*signf(speed)*minf(1.24,impulse*.14),SIZE[o.i])
-   o.ob.position=g.a.at(o.p)
-   o.speed*=.17
-   if impulse>1.:Fleet.dent(g,o)
-   if impulse>8.:wanted(1)
-   if o!=ride and o.person and o.temper in [1,2] and impulse>1.3:release_driver(o,true)
-  damage()
+ for o in cattle:
+  var sep=o.p-driver.p
+  if absf(sep.cross(f))>SIZE[driver.i]+.48 or absf(sep.dot(f))>Fleet.LENGTH[driver.i]+.58:continue
+  var facing=1. if sep.dot(f)>=0. else -1.
+  if speed*facing>0.:
+   if o.hit<=0 and speed*facing>.63:
+    o.hit=2.
+    wanted(1)
+    damage()
+   speed=0.
+   driver.speed=0.
+  shove(driver,-f*facing*minf(.1,Fleet.LENGTH[driver.i]+.58-absf(sep.dot(f))))
  for c in g.carts:
   if c.visible and Vector2(c.position.x,c.position.z).distance_to(g.p)<1.67 and abs(speed)>6:
    c.visible=false
@@ -513,6 +570,122 @@ func tick(dt):
     var el=g.a.box(g.city,c.position+Vector3(0,1,0),Vector3(.42,.17,.34),"be6721" if k%2 else "296259")
     g.create_tween().tween_property(el,"position",g.a.at(g.p+Vector2.from_angle(k)*3,.12),.47)
     g.get_tree().create_timer(8.).timeout.connect(el.queue_free)
+
+func shove(d,delta):
+ var next=g.atlas.slide(d.p,delta,SIZE[d.i])
+ if g.atlas.depth(next)>.29:return Vector2.ZERO
+ var moved=next-d.p
+ d.p=next
+ d.ob.position+=Vector3(moved.x,0.,moved.y)
+ if d==driver or (d==ride and travel>0.):
+  g.p=next
+  g.player.position+=Vector3(moved.x,0.,moved.y)
+ return moved
+
+func impact(d,amount,normal,relative):
+ var f=g.forward(d.yaw)
+ var change=normal*amount
+ d.speed+=change.dot(f)
+ if not d.person and d!=driver:d.speed=0.
+ d.impact+=(change-f*change.dot(f)).limit_length(9.)
+ d.sway+=clampf(change.cross(f)*.41,-3.,3.)
+ if d==driver:speed=d.speed
+ if relative<1.35 or g.time-d.last_crash<.34:return
+ d.last_crash=g.time
+ d.health-=absf(amount)*1.87
+ Fleet.dent(g,d,normal.cross(f))
+ if d==driver:
+  g.vitals[0]=maxf(0.,g.vitals[0]-absf(amount)*.49)
+  if d.health<=0:
+   d.health=100.
+   d.speed=0.
+   speed=0.
+   g.pay(2750)
+
+func resolve_traffic(dt):
+ # Corrections always apply, including parked or crawling cars. Cooldown limits effects only.
+ if driver:driver.speed=speed
+ for d in cars:
+  if d.impact.length_squared()>.0001:
+   shove(d,d.impact*dt)
+   d.impact=d.impact.move_toward(Vector2.ZERO,dt*7.1)
+ for j in cars.size():
+  var a=cars[j]
+  if a.p.distance_squared_to(g.p)>5184. and a!=driver:continue
+  for k in range(j+1,cars.size()):
+   var b=cars[k]
+   if a.p.distance_squared_to(b.p)>42.:continue
+   var offset=Fleet.overlap(a,b)
+   if offset==Vector2.ZERO:continue
+   var direction=offset.normalized()
+   var va=g.forward(a.yaw)*a.speed+a.impact
+   var vb=g.forward(b.yaw)*b.speed+b.impact
+   var relative=(va-vb).dot(direction)
+   var ma=Fleet.MASS[a.i]*(3.2 if not a.person and a!=driver else 1.)
+   var mb=Fleet.MASS[b.i]*(3.2 if not b.person and b!=driver else 1.)
+   var share=mb/(ma+mb)
+   var first=shove(a,-offset*share)
+   var second=shove(b,offset+first)
+   var leftover=offset+first-second
+   if leftover.length_squared()>.0001:shove(a,-leftover)
+   if relative<=.01:continue
+   var active=a==driver or b==driver
+   var responsible=(a==driver and va.dot(direction)>.81) or (b==driver and vb.dot(direction)<-.81)
+   var event=relative>1.35 and g.time-maxf(a.last_crash,b.last_crash)>.34
+   impact(a,1.14*relative*share,-direction,relative)
+   impact(b,1.14*relative*(1.-share),direction,relative)
+   if not event:continue
+   if active or a.p.distance_to(g.p)<12.:g.music.fx("crash")
+   if responsible and relative>8.:wanted(1)
+   if active:
+    var other=b if a==driver else a
+    if other!=ride and other.person and other.temper in [1,2] and relative>2.7:release_driver(other,true)
+
+func door_position(d):
+ for angle in [-PI*.5,PI*.5,PI,0.]:
+  var distance=SIZE[d.i]+.57 if absf(angle)==PI*.5 else Fleet.LENGTH[d.i]+.56
+  var q=d.p+g.forward(d.yaw+angle)*distance
+  if g.atlas.solid(q,.295) or g.atlas.depth(q)>.25:continue
+  return q
+ return d.p
+
+func abandon(h):
+ if h.has("ride"):
+  var car=h.ride
+  car.reserved=false
+  if is_instance_valid(car.ob) and car!=driver:Fleet.door(car.ob,0.)
+  h.erase("ride")
+ h.erase("boarding")
+ h.t=g.atlas.point(g.atlas.nearest(h.p))
+
+
+func workshop():
+ if g.east or g.craft or g.afloat or g.job>=0 or ride:return -1
+ for room in g.a.plan.workrooms:
+  var local=(g.p-Vector2(room[0],room[1])).rotated(room[2])
+  if driver:
+   if absf(local.x)<3.2 and absf(local.y-room[3])<4.3:return int(room[4])
+  elif absf(local.x)<1.78 and absf(local.y)<room[3]-.16:return int(room[4])
+ return -1
+
+func service():
+ var id=workshop()
+ if id<0:return
+ if driver:
+  if absf(speed)>1.:g.note("停穩先可以維修");return
+  driver.health=0.
+  Fleet.dent(g,driver)
+  driver.health=100.
+  g.pay(480)
+  g.note("已修復車身同燈具　−₹480")
+  return
+ g.data.workshops=int(g.data.workshops)|(1<<id)
+ g.vitals[1]=100.
+ g.vitals[3]=minf(100.,g.vitals[3]+21.)
+ g.pay(25)
+ g.gesture="eat"
+ g.length=1.7
+ g.note("工場飲茶休息　−₹25　已訪 %d / 12"%g.atlas.count(g.data.workshops))
 
 func damage():
  if collision>0:return
@@ -542,6 +715,7 @@ func resident(actor,job):
 func release_driver(d,angry,rest=false):
  var person=d.person
  if not person:return
+ d.reserved=rest or angry
  d.route=d.target
  d.target=""
  d.speed=0.
@@ -551,7 +725,7 @@ func release_driver(d,angry,rest=false):
  var h=resident(person,"")
  h.ride=d
  h.from_seat=person.position
- h.s=d.p+g.forward(d.yaw-PI*.5)*(SIZE[d.i]+.56)
+ h.s=door_position(d)
  h.p=h.s
  h.t=h.s
  h.cool=randf_range(6.,10.) if angry else (5. if rest else 0.)
@@ -566,6 +740,9 @@ func release_driver(d,angry,rest=false):
 
 func handle_driver(h,dt):
  var d=h.ride
+ if not is_instance_valid(d.ob) or d.ob.is_queued_for_deletion() or d.person:
+  abandon(h)
+  return false
  if h.transfer>0:
   h.transfer=maxf(0.,h.transfer-dt)
   var u=1.-h.transfer/.78
@@ -573,9 +750,8 @@ func handle_driver(h,dt):
   h.ob.position=h.from_seat.lerp(g.a.at(h.s),smoothstep(.08,.96,u))+Vector3.UP*(.19*sin(PI*u))
   Fleet.sit(h.ob,d.i,g.time,0.,0.,false,1.-u)
   return true
- if not h.rejoin or d==driver or not is_instance_valid(d.ob) or d.person:
-  h.erase("ride")
-  h.t=g.atlas.point(g.atlas.nearest(h.p))
+ if not h.rejoin or d==driver:
+  abandon(h)
   return false
  h.cool-=dt
  if h.cool>0 and h.angry and h.p.distance_to(g.p)<13:
@@ -610,9 +786,17 @@ func handle_driver(h,dt):
   Motion.pose(h.ob,g.time,0.,"phone")
   return true
  if h.run>0:return false
- var dest=d.p+g.forward(d.yaw-PI*.5)*(SIZE[d.i]+.56)
+ var dest=door_position(d)
+ if h.cool< -18.:
+  abandon(h)
+  return false
  if h.p.distance_to(dest)>.52:
-  h.p=g.atlas.slide(h.p,h.p.direction_to(dest)*2.1*dt,.27)
+  var before=h.p
+  var delta=h.p.direction_to(dest)*2.1*dt
+  var q=g.atlas.slide(h.p,delta,.27)
+  if q.distance_squared_to(before)<.000001 or g.atlas.depth(q)>.25:
+   q=g.atlas.slide(h.p,delta.orthogonal(),.27)
+  if g.atlas.depth(q)<.25:h.p=q
   h.phase+=dt*7
   h.ob.position=g.a.at(h.p)
   h.ob.rotation.y=g.angle(h.p.direction_to(dest))
@@ -643,6 +827,9 @@ func forget_walker(h):
 func drive(dt,axis):
  var d=driver
  var i=d.i
+ if d.overturned!=0.:
+  speed=0.
+  axis=Vector2.ZERO
  if d.has("beam"):d.beam.visible=(g.night or g.raining) and d.health>=68.
  var modded=upgraded()
  var before=speed
@@ -651,7 +838,10 @@ func drive(dt,axis):
  var push=[3570.,9410.,22900.,3180.,557.][i]
  if i==4:push*=(1.26 if modded else 1.)*(.89+absf(sin(d.spin*.41))*.22)
  var brake=signf(throttle)*signf(speed)<0
- var grip=Fleet.TIRES[i]*(.67 if g.raining else 1.)
+ d.braking=brake
+ var grip=Fleet.TIRES[i]*(.67 if g.raining else 1.)*d.grip
+ if modded and i==3:grip*=1.064
+ if not brake:push=minf(push,grip*m*10.)
  var force=throttle*(m*grip*10.4 if brake else push*(1.-.51*pow(absf(speed)/TOP[i],2.)))
  if throttle==0.:speed=move_toward(speed,0.,dt*(1.4+speed*speed*.0051))
  else:speed=clampf(speed+dt*force/m,-minf(7.,TOP[i]*.42),TOP[i])
@@ -662,6 +852,10 @@ func drive(dt,axis):
  d.rate=lerpf(d.rate,clampf(rate,-maxrate,maxrate),1.-exp(-dt*(7.4 if i!=2 else 4.1)))
  g.yaw-=d.rate*dt
  var lat=d.rate*speed
+ skid=maxf(0.,skid-dt)
+ if skid<=0. and absf(speed)>8. and (brake or absf(lat)>grip*9.3):
+  skid=1.51
+  g.music.fx("skid")
  d.slip=move_toward(d.slip,clampf((rate-d.rate)*speed*.15,-4.,4.),dt*6.)
  var f=g.forward(g.yaw)
  var delta=(f*speed-Vector2(-f.y,f.x)*d.slip)*dt
@@ -673,13 +867,15 @@ func drive(dt,axis):
  elif g.atlas.solid(end,SIZE[i]) or g.atlas.solid(q,SIZE[i]):
   if absf(speed)>3.7:damage()
   else:
-   g.p=g.atlas.slide(g.p,delta*.34,SIZE[i])
-   speed*=.82
+   if delta.length_squared()>0.:
+    var tangent=Vector2(delta.x,0.) if absf(delta.x)<absf(delta.y) else Vector2(0.,delta.y)
+    if not g.atlas.solid(end-delta+tangent,SIZE[i]):g.p=g.atlas.slide(g.p,tangent,SIZE[i])
+   speed=0.
  else:g.p=q
  d.p=g.p
  d.yaw=g.yaw
  d.speed=speed
- Fleet.suspend(g,d,dt,(speed-before)/dt,lat,modded)
+ Fleet.suspend(g,d,dt,(speed-before)/maxf(dt,.001),lat,modded)
  lean=d.roll
  seated=maxf(0.,seated-dt)
  var u=1.-seated/.97
@@ -742,6 +938,7 @@ func ride_tick(dt):
   g.note("搭緊"+NAMES[ride.i]+"　−₹120　K 或 F 落車")
  travel+=dt
  var u=smoothstep(.0,.83,travel)
+ Fleet.passenger_door(ride.ob,sin(PI*u))
  g.p=ride.p
  g.yaw=ride.yaw
  g.velocity=Vector2.ZERO
@@ -753,6 +950,7 @@ func ride_tick(dt):
 func stop_ride():
  if not ride:return
  if ride.guest==g.player:
+  Fleet.passenger_door(ride.ob,0.)
   ride.guest=null
   for side in [1,-1]:
    var drop=ride.p+g.forward(ride.yaw+side*PI*.5)*(SIZE[ride.i]+.66)
@@ -764,4 +962,142 @@ func stop_ride():
  ride=null
  travel=0.
  stopping=false
+
+
+# Twelve minutes per daily cycle, with individual shifts and explicit night override.
+var favour={}
+func routine(h):
+ var role=h.ob.get_meta("cast")
+ if not h.has("home"):
+  h.home=g.atlas.nearest(h.s)
+  h.shift=randf_range(-1.08,1.08)
+  h.temper=randi_range(0,4)
+  h.visits=randi_range(0,11)
+ var hour=fposmod((20. if g.night else 8.)+g.time/30.+h.shift,24.)
+ var plan=Wardrobe.routine(role,hour,h.home,g.raining)
+ h.visits+=1
+ var near=g.atlas.nearest(h.p)
+ var goal=plan[0]
+ var here=g.atlas.point(near)
+ h.activity=Wardrobe.SOCIAL[h.visits%Wardrobe.SOCIAL.size()]
+ h.pause=randf_range(.48,1.61)
+ h.s=h.p
+ if near==goal:
+  h.pause=randf_range(4.,9.)
+  if h.visits%3!=0:h.activity=plan[1]
+  h.t=here+Vector2.from_angle(h.phase+h.visits)*randf_range(1.35,3.5)
+  if g.atlas.solid(h.t) or g.atlas.depth(h.t)>.22:h.t=here
+  return
+ var path=g.atlas.paths.get_point_path(g.atlas.ids.find(near),g.atlas.ids.find(goal))
+ var next=path[1] if path.size()>1 else here
+ var side=here.direction_to(next).orthogonal()
+ h.t=next+side*(1.67+.31*h.temper)*(-1 if role%2 else 1)
+ if g.atlas.solid(h.t) or g.atlas.depth(h.t)>.23:h.t=next
+ # Occasionally share a taxi. The original pedestrian stays in the same seat until arrival.
+ if role not in Wardrobe.LICENCE and role not in [23,27] and randf()<.35:
+  for d in cars:
+   if d==driver or d==ride or not d.person or d.guest or d.i not in [0,1,4] or d.speed>1. or d.p.distance_to(h.p)>2.8:continue
+   h.taxi=d
+   h.travelled=0.
+   h.trip_to=g.atlas.point(goal)
+   d.guest=h.ob
+   h.ob.reparent(d.ob)
+   h.ob.position=Fleet.anchor(h.ob,d.i,true)
+   h.ob.rotation=Vector3.ZERO
+   Fleet.sit(h.ob,d.i,g.time,0.,0.,true)
+   break
+
+func passenger(h,dt):
+ var d=h.taxi
+ h.travelled+=dt
+ h.p=d.p
+ if d.person and d!=driver and h.travelled<22. and h.p.distance_to(h.trip_to)>5.:return
+ if d.person and d.speed>1. and d!=driver:
+  d.dropoff=1.3
+  return
+ h.p=door_position(d)
+ h.ob.reparent(g.city)
+ h.ob.position=g.a.at(h.p)
+ h.ob.rotation=Vector3.ZERO
+ h.t=g.atlas.point(g.atlas.nearest(h.p))
+ h.erase("taxi")
+ d.guest=null
+
+func nearby_person():
+ if driver or ride or g.afloat or g.craft or g.east:return null
+ var nearest=null
+ var distance=3.2
+ for h in people:
+  if h.dead or h.has("taxi") or h.get("onboard",false) or not h.ob.visible:continue
+  if h.has("ride") and not h.angry:continue
+  var r=g.p.distance_to(h.p)
+  if r>=distance:continue
+  distance=r
+  nearest=h
+ return nearest
+
+func talk():
+ if g.job>=0 or driver or ride or g.craft or g.afloat or g.east:return
+ if not favour.is_empty():
+  if g.p.distance_to(favour.to)>4.:
+   g.note(favour.title+"　跟住金線到目的地")
+   return
+  if not favour.collected:
+   favour.collected=true
+   favour.to=favour.client.p
+   g.pay(favour.price)
+   g.note("已代購　−₹%d　返去搵委託人"%favour.price)
+   return
+  var client=favour.client
+  client.pause=2.
+  client.activity="bow"
+  client.run=0.
+  g.data.favours=int(g.data.get("favours",0))+1
+  g.pay(0)
+  g.vitals[3]=minf(100.,g.vitals[3]+28.)
+  g.music.fx("chime")
+  g.note("委託完成　理智 +28　累計 %d 次"%g.data.favours)
+  favour.clear()
+  return
+ var h=nearby_person()
+ if not h:
+  g.note("行近路人再按 I")
+  return
+ if h.down>0:
+  h.down=minf(h.down,.74)
+  g.pay(320)
+  if plates==1:clear_heat()
+  g.note("已安排急救　−₹320")
+  return
+ if h.has("ride"):
+  h.cool=0.
+  h.angry=false
+  g.pay(600)
+  g.note("賠償車損　司機準備返車　−₹600")
+  return
+ var role=h.ob.get_meta("cast")
+ if role in [23,27]:
+  if plates:settle()
+  else:g.note("巡警　Sion 車站按 E 搭夜車，J 揀火車跑酷")
+  return
+ var request=["tea","幫手買奶茶",30]
+ if role in [4,9,12,13,20,21]:request=["mill","代領工場物料",155]
+ elif role in [18,19,11,24,26]:request=["station","代買火車票",220]
+ elif role in [2,6,22,25]:request=["sion","到診站取藥",90]
+ if h.p.distance_to(g.atlas.point(request[0]))<9.:request=["bazaar","到市集領包裹",80]
+ favour={"client":h,"to":g.atlas.point(request[0]),"title":request[1],"price":request[2],"collected":false,"remaining":160.}
+ h.ob.rotation.y=g.angle(h.p.direction_to(g.p))
+ h.activity="point"
+ h.pause=3.
+ g.objective=-1
+ g.note(request[1]+"　跟住金線到埗按 I")
+
+func update_favour(dt):
+ if favour.is_empty():return
+ var h=favour.client
+ favour.remaining-=dt
+ if favour.remaining<=0. or h.dead or h.down>0. or h.has("ride") or h.has("taxi") or (h.get("job","")=="serve" and not h.stand.visible):
+  favour.clear()
+  g.note("委託中止")
+ elif favour.collected:favour.to=h.p
 

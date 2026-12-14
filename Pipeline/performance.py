@@ -19,6 +19,9 @@ def controls(key,p,tags):
         out[:,1]=front*bell(.022,.095,.015,.018)*.007
         out[:,2]=front*bell(.031,.176,.028,.011)*.0055
         out[:,3]=np.where(tags=='lock',-np.clip((.20-y)*8,.12,1.),0.)
+        out[eye,3]=-2.-np.clip(1.-(abs(x[eye])-.032)**2/.00016,0,1)
+        lip=front*bell(0,.081,.031,.014)
+        out[:,3]=np.where(lip>.01,-4.-lip,out[:,3])
     if key=='hem':
         out[:,3]=np.clip(-y*1.28,0,1)**1.4
     if key=='chest':
@@ -32,6 +35,11 @@ def shapes(obj,field):
         if j:key.slider_min=-1.
         for i in np.where(abs(field[:,j])>1.e-6)[0]:
             key.data[int(i)].co.z+=field[i,j]
+
+    for name,lo,hi,ax,sign in [('Jaw',-5,-4,2,-.011),('Focus',-3,-2,0,.002)]:
+        key=obj.shape_key_add(name=name,from_mix=False)
+        for i in np.where((field[:,3]>=lo)&(field[:,3]<=hi))[0]:
+            key.data[int(i)].co[ax]+=sign*(hi-field[i,3])
 
 def texture_cut(role,key,x,y,z,tags,pic):
     # Calibrated in pixels on the 448x672 VSE image. Never sample the backdrop.

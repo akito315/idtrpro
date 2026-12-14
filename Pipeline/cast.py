@@ -38,7 +38,7 @@ assert len(cuts_report)>=23
 print('Blender MovieClip samples',len(studies)-2)
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from anatomy import sculpt
-from retarget import fit
+from retarget import fit,plant
 from surface import Draper
 from performance import controls,shapes
 draper=Draper(studies)
@@ -297,6 +297,12 @@ def model():
   depth=(.102-.012*max(0,-cos(a))*(1-f)**7+.003*sin(f*5.3))*half
   x=width*sin(a)+(.009 if role==1 else .002)*f
   z=-.013+depth*cos(a)
+  if not hero and role not in (10,12,23,27):
+   curl=role in (4,5,8,13,14,21,24)
+   fl=(.013 if curl else .006)*sin(pi*f)*(.76+.24*cos(18*a+15*f))
+   h+=fl+(.004 if curl else .001)*sin(19*a+9*f)*sin(pi*f)
+   x+=fl*sin(a)+sin(role*4)*.012*f*f
+   z+=fl*cos(a)
   return x,h,z
  def crown(x,y,z,t,c):
   f=y
@@ -310,11 +316,16 @@ def model():
  if not hero and role not in (10,12,23):
   for i in range(108+role%5*9):
    angle=rng.random()*2*pi
-   ray=rng.uniform(.00022,.00086)
+   ringlet=role in (4,5,8,13,14,21,24)
+   ray=rng.uniform(.00039,.00148) if ringlet else rng.uniform(.00022,.00094)
    strand=[]
    for t in np.linspace(0,1,10):
     a=angle+(.21*sin(angle) if fem else (.22+.34*sin(role)))*t
     xx,yy,zz=scalp(a,t*.94)
+    if ringlet:
+     xx+=.0035*cos(i+28*t)*sin(pi*t)
+     zz+=.0035*sin(i+28*t)*sin(pi*t)
+     yy+=.005*sin(20*t+i)*sin(pi*t)
     strand.append((yy+.0017*sin(pi*t),ray*(1.08-.96*t),ray*(1.08-.96*t),xx+.0007*sin(a),zz+.0007*cos(a)))
    ring(b,dye(hair)*rng.uniform(.88,3.1),strand,5)
   if fem:
@@ -341,7 +352,7 @@ def model():
     u=i*2/count-1
     x=s*.032+u*.0146
     arc=(1-u*u)**.72
-    mid=.1568+s*u*.0012
+    mid=.1568+s*u*(.0012 if hero else .0016+.0014*sin(role*2.3))
     bottom=mid-.00294*arc
     top=mid+.00412*arc
     if feature=='eye':
@@ -437,6 +448,17 @@ def model():
    for j in range(7):
     h=.071*j+.027
     oval(b,'bfa784',0,h,-np.interp(h,[p[0] for p in prof],[p[2] for p in prof]),.005,.005,.004,10)
+  if role in (7,10,11,18,19):
+   for side in (-1,1):
+    ring(b,'173749' if role!=11 else 'a06734',[(h,.004,.003,side*(.007+.265*(h-.246)),-np.interp(h,[r[0] for r in prof],[r[2] for r in prof])-.004+.019*((h-.246)/.26)**3) for h in np.linspace(.246,.506,22)],7)
+   ring(b,'e5dfce',[(.173,.035,.006,0,-.126),(.247,.035,.006,0,-.126)],14)
+   for t in (.191,.201,.212):ring(b,'32516c',[(t,.023,.002,0,-.132),(t+.004,.023,.002,0,-.132)],10)
+  if role in (4,9,12,14,16,20):
+   ring(b,'903626' if role%2 else 'c3a989',[(h,.033+.007*sin(9*h),.014,-.108+.009*cos(18*h),-.115+.041*max(0,(h-.39)*8)) for h in np.linspace(.125,.497,29)],22,.0045)
+  if role in (5,8,24):
+   for sign in (-1,1):
+    for j in (0,1):
+     ring(b,'dbd9bf',[(h,.004,.004,sign*(.095+j*.016),-.109+.041*max(0,(h-.39)*9)+.016*cos(8*h)) for h in np.linspace(.015,.474,26)],6)
  if role>=23:uniform(b)
  if role in [22,2]:
   for j in range(23):
@@ -531,7 +553,16 @@ def model():
    ring(wrist,'826544',[(-.18,.041,.038,0,-.058),(-.113,.079,.076,0,-.058),(-.107,.078,.077,0,-.058)],24)
   if role==22 and i==1:
    ring(wrist,'a08668',[(-.375,.075,.073),(-.32,.109,.108),(-.28,.103,.09),(-.14,.033,.03),(-.085,.02,.03)],28,.009)
-  include(wrist,13+6*i,dye(skin)/dye('b47a59'))
+  # Thenar pad and four individually tapered, relaxed fingers.
+  ring(wrist,skin,[(-.094,.015,.032,-.006*s),(-.083,.019,.041,-.004*s),(-.044,.024,.039),(-.009,.025,.031)],24)
+  for j,length in enumerate((.068,.077,.073,.056)):
+   z=-.028+j*.018
+   ring(wrist,skin,[(-.081-length*t,w,w,-s*(.004+.026*t*t),z*(1+.08*t)) for t,w in [(1,.003),(.95,.007),(.7,.008),(.5,.009),(.31,.008),(0,.010)]],10)
+  ring(wrist,skin,[(-.098,.006,.006,-.031*s,-.047),(-.086,.011,.011,-.028*s,-.049),(-.056,.016,.015,-.018*s,-.038),(-.027,.012,.016,-.009*s,-.027)],14)
+  if i==0 and role in (1,7,10,11,18,19,23,25,26,27):
+   ring(wrist,'372522',[(-.007,.029,.035),(.014,.029,.035)],24)
+   oval(wrist,'bfa578',s*.027,.004,0,.006,.017,.018,16)
+   oval(wrist,'e3dacc',s*.032,.004,0,.002,.014,.015,16)
   ring(wrist,skin,[(-.057,.021,.032),(-.03,.024,.033),(.009,.025,.031),(.038,.024,.029)],22)
   ring(leg,pants,[(-.453,.061,.068,.037*s),(-.323,.068,.075,.032*s),(-.168,.079,.087,.022*s),(-.057,.088,.097,.009*s),(.052,.074,.077)],24,.003)
   ring(knee,skin if id in (6,8) and role!=26 else pants,[(-.45,.034,.039,.026*s),(-.22,.052,.062,.015*s),(-.034,.053,.065),(.016,.051,.064)])
@@ -556,6 +587,7 @@ assert len(info['clips'])==26 and all(len(t)==48 for t in info['clips'].values()
 order=['body','chest','neck','bag','hem']+[s+str(i) for pair in [('arm','elbow','wrist'),('leg','knee','ankle')] for i in range(2) for s in pair]
 info['order']=order
 fit(info['clips'],dest.parent/'captures.json')
+info['contacts']=plant(info['clips'])
 actions=[]
 for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
  id=role if role<14 else [8,2,5,13,10,11,4,2,2,12,4,11,8,12][role-14]

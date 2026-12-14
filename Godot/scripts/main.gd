@@ -23,8 +23,7 @@ func lighting():
  env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
  env.tonemap_exposure=.91
  var lens=MeshInstance3D.new()
- lens.mesh=QuadMesh.new()
- lens.mesh.size=Vector2(2,2)
+ lens.mesh=a.unit("screen")
  lens.extra_cull_margin=2048.
  lens.cast_shadow=0
  var grading=ShaderMaterial.new()
@@ -67,7 +66,8 @@ func change_time(to_night):
  env.fog_density=.011 if night else .0025
  env.fog_light_color=Color("263454") if night else Color("ffe6c2")
  env.fog_light_energy=.66 if night else .568
- env.fog_sun_scatter=.004 if not night else .03
+ env.fog_sun_scatter=.079 if not night else .03
+ env.fog_aerial_perspective=.18 if not night else .065
  sun.light_color=Color("9cbcff") if night else Color("ffdfa9")
  sun.light_energy=.45 if night else .81
  if raining:
@@ -123,6 +123,8 @@ var aerial=false
 var objective=-1
 var job=-1
 var itinerary=[]
+var comfort=100.
+var request_stop=false
 var fare
 var takeout=false
 var stage=0
@@ -224,8 +226,7 @@ func river_visit():
   street.speed=0.
   street.leave(true)
   if street.driver:return
- afloat=false
- craft=null
+ clear_transit()
  east=not east
  a.east=east
  city.visible=not east
@@ -277,6 +278,7 @@ func target():
  if objective>=0:
   if east:return SWIM if objective==2 else GHAT
   return STATION if objective==2 else atlas.point(Atlas.VENUES[objective])
+ if not east and street and not street.favour.is_empty():return street.favour.to
  return Vector2.INF
 
 func near_activity():
@@ -285,6 +287,7 @@ func near_activity():
   if p.distance_to(SWIM)<5:return 2
   return -1
  if objective>=0 and target().distance_to(p)<6:return objective
+ if p.distance_to(STATION)<6:return 13
  for i in Atlas.VENUES.size():
   if i==2:continue
   if p.distance_to(atlas.point(Atlas.VENUES[i]))<5.8:return i
@@ -316,6 +319,7 @@ func checkpoint():
   activate(id)
 
 func activate(id):
+ street.favour.clear()
  toggle("")
  street.stop_ride()
  if id==13:
@@ -337,8 +341,20 @@ func activate(id):
  if job==1 and randf()<.5:
   itinerary[1]="mill"
   itinerary[3]="art"
- if job==5:itinerary[1]=["bkc","station","gate","film"].pick_random()
- if job==6:itinerary.shuffle()
+ if job==5:
+  itinerary[1]=["bkc","station","gate","film"].pick_random()
+  comfort=100.
+  request_stop=false
+ if job==4:
+  itinerary[1]=["bazaar","tea","gate"].pick_random()
+  itinerary[2]=["kala","school","art"].pick_random()
+ if job==6:
+  var entries=["fort","sion","gate","mill","river"]
+  entries.shuffle()
+  itinerary=entries
+ if job==3:
+  itinerary[2]=["rail","fort","mill"].pick_random()
+  itinerary[4]=["d","gate","kala"].pick_random()
  takeout=false
  stage=0
  beats=0
@@ -350,7 +366,8 @@ func activate(id):
 
 func end_task(won,why):
  if is_instance_valid(fare):
-  if street.driver and street.driver.guest==fare:street.driver.guest=null
+  for vehicle in street.cars:
+   if vehicle.guest==fare:vehicle.guest=null
   fare.queue_free()
  fare=null
  if job>=0 and won:
@@ -359,6 +376,8 @@ func end_task(won,why):
   music.fx("chime")
   vitals[3]=100.
   pay(0)
+ if job>=0 and not won and why.begins_with("挑戰失敗"):
+  vitals[3]=maxf(0.,vitals[3]-10.)
  if job==3:street.clear_heat()
  job=-1
  stage=0
@@ -368,6 +387,11 @@ func end_task(won,why):
 func task(dt,old_speed):
  if job<0:return
  timer-=dt
+ if job==5 and stage>0:
+  comfort-=maxf(0.,absf(street.speed-old_speed)-dt*10.)*1.87+maxf(0.,absf(street.lean)-.1)*dt*12.
+  if comfort<=0. or street.plates>=2:
+   end_task(false,"乘客要求即時落車")
+   return
  if job==0:
   soup-=maxf(0.,absf(street.lean)-.168)*dt*10.+maxf(0,absf(street.speed-old_speed)-dt*14)*.51
  if timer<0 or soup<80:
@@ -375,6 +399,9 @@ func task(dt,old_speed):
   return
  if p.distance_to(target())>5.1:return
  if job==1:return
+ if job==4 and (absf(street.speed)>1.6 or street.plates>0):
+  if msg<=0:note("擺脫追捕，停低交貨")
+  return
  if job==5:
   if not street.driver or street.driver.i!=1 or absf(street.speed)>1.:
    if msg<=0:note("停低的士先可以接送客人")
@@ -387,6 +414,13 @@ func task(dt,old_speed):
   elif not is_instance_valid(fare) or street.driver.guest!=fare:
    end_task(false,"乘客仲喺原本架的士")
    return
+  elif stage==1 and not request_stop:
+   if msg<=0:note("乘客想買茶　Y 繞去茶檔恢復舒適度　X 直去火車站")
+   return
+  elif stage==1 and itinerary[1]=="tea":
+   comfort=minf(100.,comfort+35.)
+   pay(30)
+   note("已買奶茶　乘客舒適度 +35")
   elif stage==2:
    fare.reparent(city)
    fare.position=a.at(p+forward(yaw+PI*.5)*1.78)
@@ -481,7 +515,7 @@ func walk(dt,axis):
  if east:
   var edge=87. if q.x<0 else 102.
   q.y=clampf(q.y,-edge,edge)
-  q.x=clampf(q.x,-10.43,85.64)
+  q.x=clampf(q.x,-10.43,114.82)
   for i in range(0,16,3):
    var center=Vector2(-12.16,i*11-82.5)
    if q.distance_to(center)<1.95:q=center+center.direction_to(q)*1.95
@@ -582,6 +616,10 @@ func press(k):
  if panel!="":return
  match k:
   KEY_E:checkpoint()
+  KEY_I:
+   if street.favour.is_empty() and street.workshop()>=0:street.service()
+   else:street.talk()
+  KEY_DELETE:street.favour.clear()
   KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6:
    gesture=["wave","spar","smoke","bow","phone","eat"][k-KEY_1]
    length=2.
@@ -592,6 +630,14 @@ func press(k):
   KEY_7,KEY_8,KEY_9,KEY_0:
    gesture=["cheer","stretch","point","dance"][k-KEY_7 if k!=KEY_0 else 3]
    length=3.
+  KEY_BACKSPACE:
+   if street.driver and street.driver.overturned!=0.:
+    street.driver.overturned=0.
+    street.driver.roll=0.
+    street.driver.tip=0.
+    street.driver.sway=0.
+    street.speed=0.
+    note("車輛已扶正")
   KEY_C:
    if street.driver:street.cabin=not street.cabin
   KEY_K:street.hail()
@@ -606,7 +652,12 @@ func press(k):
    if street.driver:street.sound()
   KEY_U:street.mod_car()
   KEY_Y:
-   if job==0 and stage==1 and p.distance_to(target())<5.1:
+   if job==5 and stage==1 and not request_stop and p.distance_to(target())<5.1 and absf(street.speed)<1.:
+    itinerary[1]="tea"
+    request_stop=true
+    timer+=21.
+    note("送去茶檔，停車畀乘客買茶")
+   elif job==0 and stage==1 and p.distance_to(target())<5.1:
     takeout=true
     timer-=12.
     soup-=5.
@@ -616,7 +667,11 @@ func press(k):
     end_task(true,"導演收到膠卷　"+("交易曝光" if data.deal else "誠信結局"))
    elif job!=3:street.settle()
   KEY_X:
-   if job==0 and stage==1 and p.distance_to(target())<5.1:
+   if job==5 and stage==1 and not request_stop and p.distance_to(target())<5.1 and absf(street.speed)<1.:
+    request_stop=true
+    comfort-=12.
+    note("直接去車站　乘客舒適度 −12")
+   elif job==0 and stage==1 and p.distance_to(target())<5.1:
     takeout=true
     timer+=8.
     note("保溫袋裝好　加時 8 秒")
@@ -648,6 +703,7 @@ func _process(delta):
  if panel!="":return
  var dt=minf(delta,.12)
  time+=dt
+ music.ambience(dt)
  if raining:storm.position=player.position+Vector3(0,7.,0)
  msg-=dt
  manual-=dt
@@ -677,7 +733,10 @@ func _process(delta):
     v.rotation.y=lerp_angle(v.rotation.y,angle(q-old),dt*5.)
     v.position=a.at(q)
     Motion.pose(v,time+i,.91,"walk",time*5.1+i)
-   else:Motion.pose(v,time+i,0.,["point","bow","serve","wave","phone","stretch","idle"][i%7])
+   else:
+    var ritual=Wardrobe.SOCIAL[(i+int(time/5.))%Wardrobe.SOCIAL.size()]
+    if raining:ritual="shield"
+    Motion.pose(v,time+i,0.,ritual,fposmod(time*.48,1.))
  if not craft and not afloat:
   for r in wake:r.visible=false
  wet=move_toward(wet,1. if raining else 0.,dt*.053)
@@ -709,6 +768,7 @@ var real_atlas
 var home={}
 func test_mode():
  if trial.mode>=0:return
+ street.stop_ride()
  if job>=0:end_task(false,"已取消行程")
  street.clear_heat()
  if street.driver:
@@ -743,8 +803,35 @@ func test_mode():
   author=false
   note("已還原正式行程及地圖迷霧")
  reset_pose()
-func reset_pose():
+func clear_transit():
+ street.favour.clear()
  street.stop_ride()
+ if street.parked and is_instance_valid(street.parked.ob):Fleet.door(street.parked.ob,0.)
+ street.parked=null
+ street.exiting=0.
+ street.seated=0.
+ street.cabin=false
+ street.stopping=false
+ street.pickup_time=0.
+ street.speed=0.
+ street.lean=0.
+ street.collision=0.
+ for ring in wake:ring.visible=false
+ ferry_speed=0.
+ music.motor(false)
+ dock_exit=0.
+ player.visible=true
+ knocked=0.
+ dizzy=0.
+ length=0.
+ velocity=Vector2.ZERO
+ jump=0.
+ vy=0.
+ afloat=false
+ craft=null
+
+func reset_pose():
+ clear_transit()
  afloat=false
  craft=null
  shore=p
@@ -762,6 +849,7 @@ func reset_pose():
  ui.queue_redraw()
 func warp(i):
  if not author or trial.mode>=0:return
+ street.stop_ride()
  street.clear_heat()
  if job>=0:end_task(false,"結束測試行程")
  if street.driver:
@@ -791,7 +879,7 @@ var dock_exit=0.
 func water_depth(q):
  if east:
   if q.x<0 or (absf(q.y-2.)<=7.22 and q.x<20.6):return -1.
-  return minf(q.x,86.-q.x)
+  return minf(q.x,84.15-q.x)
  return atlas.depth(q)
 
 func launch(kind,parent,at):
@@ -835,7 +923,12 @@ func sail(dt,axis):
  ferry_speed=move_toward(ferry_speed,-axis.y*(13. if jet else 4.6),dt*accel)
  yaw-=axis.x*dt*(1.42 if jet else .91)
  var q=p+forward(yaw)*ferry_speed*dt
- if water_depth(q)>.77 and (not east or absf(q.y)<99.):
+ var safe=water_depth(q)>.77 and (not east or absf(q.y)<99.)
+ var tip=forward(yaw)*signf(ferry_speed)*(1.56 if jet else 2.42)
+ for pos in [q,q+tip,q+tip*.51]:
+  if water_depth(pos)<.22 or (not east and atlas.solid(pos,.67)):
+   safe=false
+ if safe:
   p=q
  else:ferry_speed*=.54
  craft.p=p
@@ -861,8 +954,9 @@ func swim(dt,boost,move):
  var depth=water_depth(p)
  if jump>.04:return false
  if depth<=0.:
-  if afloat:
+  if afloat or (wet>.93 and dock_exit==0.):
    dock_exit=.54
+   wet=minf(wet,.92)
    velocity*=.57
    note("已上岸")
   afloat=false
@@ -873,7 +967,8 @@ func swim(dt,boost,move):
  var drifting=Vector2(.03,-.22) if east else Vector2(-.21,.072)
  velocity=velocity.move_toward(move*(3.7 if sprint else 1.93)+drifting,dt*8.)
  var level=0. if east else a.ground(p)*.96-.024
- if depth<.53 and not afloat:
+ if depth<.53:
+  afloat=false
   player.position=Vector3(p.x,level-.027,p.y)
   Motion.pose(player,time,1.,"walk",time*6.)
   return true
@@ -924,7 +1019,6 @@ func rain_setup():
  storm.spread=4.
  storm.initial_velocity_min=14.
  storm.initial_velocity_max=17.
- storm.mesh=a.unit("unit")
  var m=StandardMaterial3D.new()
  m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
  m.albedo_color=Color(.8,.89,.98,.24)
@@ -934,14 +1028,7 @@ func rain_setup():
  storm.scale_amount_min=.004
  storm.scale_amount_max=.009
  storm.set_particle_flag(CPUParticles3D.PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY,true)
- var streak=a.unit("pole").duplicate()
- var arr=streak.surface_get_arrays(0)
- var points=arr[Mesh.ARRAY_VERTEX]
- for j in points.size():points[j].y*=27.
- arr[Mesh.ARRAY_VERTEX]=points
- streak.clear_surfaces()
- streak.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
- storm.mesh=streak
+ storm.mesh=a.unit("rain")
  add_child(rain_loop)
  rain_loop.stream=music.tracks.rainfall
  rain_loop.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD

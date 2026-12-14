@@ -28,3 +28,20 @@ static func idle(role):
   4,12,14:return "stretch"
   11,18,20:return "phone"
   _:return "point"
+
+const WORK=["gate","bkc","hub","art","mill","kala","tea","studio","kala","tea","station","one","gate","bazaar","dock","park","dock","garden","one","bkc","bazaar","mall","park","post","school","sion","one","station"]
+const DUTY=["idle","bow","phone","dance","stretch","counter","point","guard","evade","serve","point","phone","point","serve","point","bow","stretch","wave","phone","point","eat","wave","bow","guard","phone","idle","phone","guard"]
+const SOCIAL=["wave","phone","stretch","point","bow","eat","cheer","idle","dance","crouch","shield","guard"]
+const LICENCE={4:[2],12:[0,4],16:[4],18:[1],19:[1],23:[1,3],24:[3],26:[1],27:[1,3]}
+static func routine(role,hour,home,rain):
+ if rain and role not in [23,27,4,10]:
+  return ["station" if role%2 else "mall","shield"]
+ if role in [23,27]:
+  var n=int(hour*.6+role)%4
+  return [["gate","station","post","art"][n],"guard" if n%2 else "point"]
+ if hour<6. or hour>=21.:return [home,"crouch"]
+ if hour>=11.75 and hour<13.3:return ["tea" if role%3 else "bazaar","eat"]
+ if hour>=17.5:return [["kala","park","mall","station"][role%4],"dance" if role in [1,3,5,8] else "wave"]
+ if hour>=16.1:return ["station","phone"]
+ return [WORK[role],DUTY[role]]
+

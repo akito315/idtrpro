@@ -1,10 +1,12 @@
 extends RefCounted
 static var clips={}
+static var contacts={}
 static var joints=[]
 static var moves=[]
 static func setup(info):
  joints=info.order
  clips=info.clips
+ contacts=info.contacts
  moves=clips.keys()
  # Convert once per shared clip. Shortest-arc interpolation avoids wrap at the crawl recovery.
  for clip in clips.values():
@@ -83,6 +85,14 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
   if id in [5,7,8]:b.chest.rotation.x-=.09
  for k in ["eat","smoke","phone"]:
   if b.has(k):b[k].visible=style==k
+ var curve=style+"_"+str(id)
+ if not contacts.has(curve):curve=style
+ if contacts.has(curve) and person.is_inside_tree():
+  plant(b,contacts[curve],j,part,t,style)
+ else:b.erase("pins")
+ if style in ["phone","eat","smoke"]:
+  var target=b.neck.position+Vector3(-.085 if style=="phone" else -.021,.122 if style=="phone" else .063,-.135 if style=="phone" else -.191)
+  reach(b.arm0,b.elbow0,b.wrist0,target,Vector3(-.38,-1.,.19),.81 if style=="phone" else .6*pow(sin(PI*fposmod(u,1.)),2.))
  performance(person,b,id,style,t)
  b.contact.visible=style not in ["swim","hang","jump","seat"]
  b.skeleton.set_bone_pose_position(1,b.body.position)
@@ -123,5 +133,58 @@ static func performance(person,b,id,style,t):
   smile=-.59
  if style=="fall":blink=maxf(blink,.84)
  b.fabric.set_shader_parameter("expression",Vector4(blink,smile,brow,clock))
+ var speech=absf(sin(clock*13.1)*cos(clock*4.7)) if style in ["phone","wave","eat","cheer","point","serve"] else .06
+ b.fabric.set_shader_parameter("gaze",Vector2(tanh(sin(clock*1.86)*4.)*.75,speech))
+ cloth(b)
  b.fabric.set_shader_parameter("lag",b.hang)
  b.fabric.set_shader_parameter("knee_plane",Vector2(sin(b.leg0.rotation.x),sin(b.leg1.rotation.x))*.407)
+
+static func cloth(b):
+ for i in 2:
+  var k=b.body.transform*(b["leg"+str(i)].transform*b["knee"+str(i)].position)
+  b.fabric.set_shader_parameter("knee_left" if i==0 else "knee_right",k)
+
+# Analytic two-link IK. All inputs use the parent of the upper joint as the reference frame.
+static func reach(upper,mid,tip,target,pole,weight):
+ var line=target-upper.position
+ var a=mid.position.length()
+ var c=tip.position.length()
+ if line.length_squared()<.00001 or weight<.001:return
+ var span=clampf(line.length(),absf(a-c)+.001,a+c-.0001)
+ var axis=line.normalized()
+ var normal=pole.slide(axis).normalized()
+ if normal.length_squared()<.001:return
+ var along=(a*a+span*span-c*c)/(2.*span)
+ var offset=axis*along+normal*sqrt(maxf(0.,a*a-along*along))
+ var q=upper.quaternion
+ var aim=Quaternion((q*mid.position).normalized(),offset.normalized())*q
+ var next=aim.inverse()*(axis*span-offset)
+ var joint=Quaternion((mid.quaternion*tip.position).normalized(),next.normalized())*mid.quaternion
+ upper.quaternion=q.slerp(aim.normalized(),weight)
+ mid.quaternion=mid.quaternion.slerp(joint.normalized(),weight)
+
+static func plant(b,track,index,fraction,clock,style):
+ if not b.has("pins") or absf(clock-b.clock)>.24 or b.get("gait","")!=style:
+  b.pins=[null,null]
+  b.gait=style
+ for side in 2:
+  var k=str(side)
+  var upper=b["leg"+k]
+  var joint=b["knee"+k]
+  var foot=b["ankle"+k]
+  var support=lerpf(track[index][side],track[index+1][side],fraction)
+  var world=foot.global_position
+  if support<.29:b.pins[side]=null
+  if b.pins[side]==null and support>.46:b.pins[side]=world
+  if b.pins[side]==null:continue
+  var pin=b.pins[side]
+  if world.distance_squared_to(pin)>.49:
+   b.pins[side]=null
+   continue
+  var goal=b.root.to_local(pin)
+  goal.y=.109
+  goal.x=clampf(goal.x,-.32,.32)
+  goal.z=clampf(goal.z,-.45,.45)
+  reach(upper,joint,foot,b.body.transform.affine_inverse()*goal,Vector3((2.*side-1.)*.058,0.,-1.),support)
+  var straight=(b.body.quaternion*upper.quaternion*joint.quaternion).inverse()
+  foot.quaternion=foot.quaternion.slerp(straight,.96*support)

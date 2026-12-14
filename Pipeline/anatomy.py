@@ -2,6 +2,7 @@
 from pathlib import Path
 from math import sin,exp,atan2
 from random import Random
+from portraits import portrait
 from mathutils.bvhtree import BVHTree
 import numpy as np
 points=[];faces=[]
@@ -22,8 +23,9 @@ def sculpt(part,role,fem,pigment,hair,tint):
     jaw,cheek,nose,lips,ear,brow,temple=[r.uniform(-1,1) for _ in range(7)]
     older=role in (2,6,22)
     beard=role in (1,4,5,6,8,9,10,12,14,18,23,26)
+    shape=portrait(role,points)
     for k in used:
-        vx,vy,vz=points[k]
+        vx,vy,vz=shape[k]
         x=-vx*.099
         y=(vy-6.14)*.086+.048
         z=(.463-vz)*.105

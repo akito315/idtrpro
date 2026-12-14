@@ -21,8 +21,8 @@ node.layer_name='Finish'
 mat.node_tree.links.new(node.outputs['Color'],mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
 black='191b20';steel='a2a5a6';dark='30343a';tan='8e6950';gold='ffb715';red='b81b19';light='f3edcf';ivory='d9d7c9';blue='134d62'
 def start(name):
-    global kind,groups
-    kind=name;groups={}
+    global kind,groups,sockets
+    kind=name;groups={};sockets={}
     part('chassis')
 def part(key,pivot=(0,0,0),surface='paint'):
     global verts,faces,colors,offset
@@ -71,6 +71,11 @@ def finish(place):
     sec=sections[kind]=[]
     parent=bpy.data.objects.new(kind,None);scene.collection.objects.link(parent)
     parent.location=(place%4*6,place//4*14,0)
+    for key,(x,y,z) in sockets.items():
+        pin=bpy.data.objects.new(kind+'.'+key,None);scene.collection.objects.link(pin)
+        pin.parent=parent;pin.location=(x,-z,y);pin.empty_display_size=.044
+        m=np.eye(4);m[3,:3]=[x,y,z]
+        sec.append(dict(id=-1,parent=-1,name=key,m=m.ravel().tolist(),override=''))
     for key,(pts,idx,col,org,surf) in groups.items():
         if not pts:continue
         me=bpy.data.meshes.new(kind+'.'+key)
@@ -93,7 +98,18 @@ def finish(place):
             return values.reshape(-1,3)[:,[0,2,1]]*[1,1,-1]
         uv=np.array(pts)[:,[0,1]]+[.5,1.]
         if kind=='surface':uv=np.array(pts)[:,[0,2]]+[.5,.5]
-        for k,v in dict(pos=read('co'),normal=read('normal'),rgb=rgb,uv=uv,idx=idx).items():
+        data_fields=dict(pos=read('co'),normal=read('normal'),rgb=rgb,uv=uv,idx=idx)
+        if key=='chassis' and kind in ('taxi','police','truck','auto','cycle','bike'):
+            ob.shape_key_add(name='Basis')
+            x,y,z=data_fields['pos'].T
+            for side,keyname in [(-1,'Left'),(1,'Right')]:
+                # Progressive crush at a front corner, preserved as a relative shape.
+                weight=np.clip((-z/max(abs(z))-.39)*1.84,0,1)**1.3*np.clip(.54+x*side,0,1)
+                delta=np.stack([-.102*side+.022*np.sin(29*y),.079*np.cos(14*z+x),.24+.041*np.sin(21*x)],axis=1)*weight[:,None]
+                bent=ob.shape_key_add(name=keyname,from_mix=False)
+                bent.data.foreach_set('co',np.asarray(p+delta[:,[0,2,1]]*[1,-1,1],'f').ravel())
+                data_fields[keyname]=delta
+        for k,v in data_fields.items():
             data=np.array(v,'<i4' if k=='idx' else '<f4')
             item['attrs'][k]=data.size;stream.write(data.tobytes())
 def wheel(x,z,r,tyre,j,spokes=7):
@@ -110,8 +126,18 @@ def wheel(x,z,r,tyre,j,spokes=7):
             rod(steel,(xx,r,z),(xx,r+rim*sin(a),z+rim*cos(a)),.019 if spokes<10 else .006,6)
         rod(steel,(x,r,z),(xx+s*.016,r,z),rim*.26,12)
     part('chassis')
+    if kind!='coach':
+        part('strut'+str(j),(x*.84,r+.33,z),'metal')
     rod(dark,(x,r,z),(x*.72,r+.33,z+.08),.028)
     for k in range(5):torus('6a6964',(x*.84,r+.07+.034*k,z),(0,1,0),.042,.009,12,5)
+    part('chassis')
+    if kind in ('auto','bike','taxi','truck','police','cycle'):
+        # Folded lip and rolled outer fender, with different overhang per axle.
+        angles=np.linspace(-1.29,1.27,17)
+        for k in range(1,len(angles)):
+            def lip(a):return (x,r+(r+.089)*cos(a),z+(r+.089)*sin(a))
+            tint=blue if kind=='truck' else ('e1ded6' if kind=='police' else ('782320' if kind=='bike' else dark))
+            rod(tint,lip(angles[k-1]),lip(angles[k]),tyre*.79,7)
 def seat(x,y,z,w=.51):
     cushion('383633',x,y-.06,z,w,.16,.45)
     cushion('4d4843',x,y+.25,z+.22,w,.56,.132)
@@ -122,8 +148,10 @@ def helm(x,y,z):
     for i in [-1,1]:
         rod(steel,(x,y,z),(x+i*.151,y,z),.018)
         box(black,x+i*.093,y-.461,z-.081,.089,.031,.14)
+    part('steering',(x,y,z))
     torus('292628',(x,y,z),(0,.37,1),.172,.018)
     cushion(dark,x,y,z,.162,.115,.069)
+    part('chassis')
     for i in [-1,0,1]:
         rod(steel,(x+i*.114,y+.033,z-.261),(x+i*.114,y+.033,z-.229),.053)
         rod(black,(x+i*.114,y+.033,z-.224),(x+i*.114,y+.033,z-.217),.047)
@@ -191,7 +219,8 @@ def van(truck=False,police=False):
         box(roof,x+sign*.057,mid-.202,(nose+split)*.5,.02,.064,split-nose)
         mirror(x+sign*.11,mid+.109,nose+.15)
         if not truck:
-            part('chassis')
+            part('rearR' if sign>0 else 'rearL',(x,mid,split))
+            box(steel,x+sign*.06,mid-.09,rear-.19,.032,.041,.146)
             cushion(c,x,.69,(split+rear)*.5,.106,.579,rear-split)
             box(roof,x+sign*.057,mid-.202,(split+rear)*.5,.02,.064,rear-split)
         part('lamps',(0,mid-.22,z))
@@ -207,6 +236,17 @@ def van(truck=False,police=False):
     for j in range(6):box(steel,0,mid-.317+j*.042,z-.05,.904,.014,.022)
     cushion(black,0,mid-.106,front-.589,1.56,.195,.41)
     helm(.39,y+.351,front-.347)
+    for sign in [-1,1]:
+        rod(black,(sign*w*.49,mid-.04,nose-.021),(sign*w*.49+.24,mid+.13,nose-.03+(wind-nose)*.23),.011)
+        rod(black,(sign*w*.49+.034,mid+.13,nose-.03+(wind-nose)*.23),(sign*w*.49+.381,mid+.13,nose-.03+(wind-nose)*.23),.017)
+        for k in range(5):box(dark,sign*.55,mid-.12+k*.012,front-.37,.178,.007,.037)
+        box(tan,sign*.391,y-.04,front-.294,.44,.019,.59)
+        rod(black,(sign*.65,y+.047,front+.145),(sign*.59,top-.124,front+.13),.019)
+        part('stop'+str(int(sign>0)),(sign*w*.78,mid-.17,-z-.085))
+        cushion('de3024',sign*w*.78,mid-.17,-z-.024,.287,.102,.021)
+        part('chassis')
+    rod(black,(0,y-.14,front-.128),(0,y+.21,front-.216),.017)
+    cushion('453029',0,y+.221,front-.216,.077,.069,.071)
     if not truck:
         cushion(black,0,top+.109,0,.77,.112,.27)
         if police:
@@ -340,6 +380,17 @@ for i,name in enumerate(['taxi','truck','auto','bike','cycle','police','coach','
     if name=='orb':form('ffffff',[(sin(k*pi/10),max(.005,cos(k*pi/10)),max(.005,cos(k*pi/10))) for k in range(-5,6)],1.,12)
     if name in ['cloth','surface']:sheet(name=='cloth')
     if name=='wave':torus('ffffff',(0,0,0),(0,1,0),.973,.027,40,7)
+    mount={
+        'taxi':(.39,.899,-.567,.162,.093,.438,-.648),'truck':(.39,1.27,-1.737,.162,.093,.809,-1.818),
+        'auto':(0,1.06,-.61,.285,.195,.492,-.746),'bike':(0,1.06,-.44,.326,.208,.31,.038),
+        'cycle':(0,1.06,-.61,.285,.18,.29,-.26),'jet':(0,.991,-.396,.301,.422,.426,.35),
+        'coach':(.662,1.897,-6.569,.162,.093,1.436,-6.65),'boat':(0,.42,.329,.6,.27,.14,-.34)}
+    if name=='police':mount[name]=mount['taxi']
+    if name in mount:
+        x,y,z,w,dx,py,pz=mount[name]
+        for j,s in enumerate([-1,1]):
+            sockets['grip'+str(j)]=(x+s*w,y,z)
+            sockets['foot'+str(j)]=(x+s*dx,py,pz)
     finish(i)
 # Inset glazing, split fins, lattice balconies, corbelled arches and swept canopies.
 def address(i):
@@ -419,6 +470,7 @@ for i in range(3):
         box(['465153','904730','285057'][i],x,5.692+.026*sin(k),.59,.324,.074,1.438)
     finish(24+i)
 
+exec((Path(__file__).parent/'streets.py').read_text())
 stream.close()
 (dst/'mesh.json').write_text(json.dumps(catalog,separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(blend.resolve()),compress=True)

@@ -40,7 +40,7 @@ func _draw():
  centre=(Vector2(33,0) if g.east else Vector2.ZERO) if large else g.p
  draw_rect(Rect2(Vector2.ZERO,size),Color("273941"))
  if g.east:
-  draw_rect(Rect2(xy(Vector2(0,-130)),Vector2(160,260)*scale_m),Color("176079"))
+  draw_rect(Rect2(xy(Vector2(0,-130)),Vector2(84.15,260)*scale_m),Color("176079"))
   for i in 14:line(Vector2(-i*.71,-87),Vector2(-i*.71,87),"908878",.55)
   line(Vector2(0,2),Vector2(20,2),"ad9469",14.)
  else:
@@ -96,6 +96,11 @@ func _draw():
   for i in plan.films.size():
    var p=a.point(plan.films[i])
    if (g.author or a.seen(p)) and not (g.data.reels&(1<<i)):draw_circle(xy(p)+Vector2(-12,-12),5.,GOLD)
+  for room in plan.workrooms:
+   var point=Vector2(room[0],room[1])
+   if g.author or a.seen(point):
+    var visited=(int(g.data.workshops)&(1<<int(room[4])))!=0
+    draw_rect(Rect2(xy(point)-Vector2(4,4),Vector2(8,8)),TEAL,visited,1.6)
   for cop in g.street.cops:draw_circle(xy(cop.p),5,Color("ff5356"))
  var q=g.target()
  if q!=Vector2.INF:
