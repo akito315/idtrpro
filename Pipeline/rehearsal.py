@@ -5,7 +5,7 @@ from PIL import Image,ImageDraw,ImageFont
 import numpy as np
 from math import sin,cos,pi
 out=Path(sys.argv[1])
-actions='idle walk run jump fall recover guard spar eat smoke swim wave crouch shield dodge dance seat hang cheer point serve phone bow stretch'.split()
+actions='idle walk run jump fall recover guard spar eat smoke swim wave crouch shield dodge dance seat hang cheer point serve phone bow stretch counter evade'.split()
 def pose(kind,u):
  t=u*2*pi;w=sin(t);c=cos(t);r=sin(pi*u)**2
  dy=.005*w
@@ -23,6 +23,24 @@ def pose(kind,u):
    hip[1]=-.095*w;chest=[-.05-run*.199,.21*w,-.04*c];neck=[.06+.11*run,-.092*w,0]
    dy=-.026+.022*cos(2*f)+run*(.04*cos(2*f)+.043)
    if kind=='dodge':outward=.34+.29*s*w;dy-=.11;chest[2]=.34*w;a=.5;z=.83
+  elif kind in ('counter','evade'):
+   # Beat map from the paired studio clip. Shift, reset, slip and recover.
+   def hit(beat,span):return max(0,1-abs(u-beat)/span)**2
+   right=hit(.18,.15);left=hit(.56,.18);parry=hit(.38,.15);slip=hit(.82,.16)
+   drive=right if i else left
+   cover=parry if i else slip
+   if kind=='evade':
+    drive=parry if i else slip
+    cover=left if i else right
+   twist=(right-left) if kind=='counter' else (parry-slip)
+   duck=left+right if kind=='evade' else slip+parry
+   chest=[-.14-.34*duck,.5*twist,.21*twist]
+   neck=[.11+.2*duck,-.23*twist,.03*c]
+   a=.35+.99*drive+.14*cover;b=2.02-1.84*drive+.23*cover
+   z=.18+.09*cover;tw=s*(.38-.35*drive)
+   shin=-.5-.31*duck;thigh=.29+.17*s+.2*duck
+   foot=-thigh-shin;outward=.21
+   hip=[-.036,.17*twist,.047*twist];dy=-.078-.063*duck+.009*cos(t*4)
   elif kind=='jump':
    tuck=sin(pi*u)
    chest[0]=-.53*tuck-.24*w;a=-.15-1.3*w;b=.45+.3*tuck;z=.36
@@ -71,7 +89,7 @@ def render(row):
  k,j,vals=row
  im=Image.new('RGB',(768,432),'#0c1721');d=ImageDraw.Draw(im)
  d.text((30,17),'MITHI    /    MOTION STUDIES     +     '+k.upper(),fill='#ffb465',font=font)
- d.text((620,17),f'{actions.index(k)+1:02}   /   24',font=font)
+ d.text((620,17),f'{actions.index(k)+1:02}   /   {len(actions)}',font=font)
  m=[rot(q) for q in vals[1:]]
  base=np.array([0.,vals[0],0.]);hip=base+m[0]@[0,.966,0];C=m[0]@m[1];shoulder=hip+C@[0,.452,0]
  for offset,side in [(192,False),(576,True)]:

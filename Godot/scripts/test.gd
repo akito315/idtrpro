@@ -113,6 +113,9 @@ func verify(g):
  g.toggle("")
  var protagonist=g.player
  check(g.Motion.moves.size()>=17,"clips")
+ check(g.city.get_node("StreetDetails").get_child_count()>0,"batched street details")
+ check(g.Motion.moves.has("counter") and g.Motion.moves.has("evade"),"paired actions")
+ check(st.local_cast[6][0].get_meta("rig").fabric!=st.local_cast[7][0].get_meta("rig").fabric,"independent guest uniforms")
  for i in 28:
   var person=g.player if i==0 else g.a.make(g.city,"man"+str(i))
   for style in g.Motion.moves:
@@ -122,7 +125,23 @@ func verify(g):
     for joint in g.Motion.joints:
      if not person.get_meta("rig")[joint].global_transform.is_finite():ok=false
    check(ok,"actor %d %s"%[i,style])
-  if i:person.queue_free()
+  var rig=person.get_meta("rig")
+  var moment=8.*(3.22+.11*(i%8))+.16-rig.offset
+  g.Motion.pose(person,moment,0.,"idle")
+  var close_lids=rig.fabric.get_shader_parameter("expression").x
+  g.Motion.pose(person,moment+.19,0.,"idle")
+  var open_lids=rig.fabric.get_shader_parameter("expression").x
+  check(close_lids>.99 and open_lids<.01,"blink %d"%i)
+  if i:
+   person.position.z+=.072
+   g.Motion.pose(person,moment+.21,1.1,"walk")
+   var response=rig.hang.length()
+   for j in 60:g.Motion.pose(person,moment+.23+j*.02,0.,"idle")
+   check(response>.001 and response<.149 and rig.hang.length()<.001,"spring settling %d"%i)
+   person.position.x+=10.
+   g.Motion.pose(person,moment+1.43,0.,"idle")
+   check(rig.hang.is_zero_approx(),"warp reset %d"%i)
+   person.queue_free()
  g.press(KEY_F)
  check(st.driver!=null,"board")
  for i in 5:

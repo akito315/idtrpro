@@ -51,7 +51,10 @@ func _init(game):
  sign.text="SION   •   CLINIC"
  sign.font_size=48
  sign.pixel_size=.0036
- sign.position=clinic+Vector3(0,2.25,.05)
+ sign.position=clinic+Vector3(0,2.25,.085)
+ sign.double_sided=true
+ sign.modulate=Color("f0efdd")
+ sign.outline_size=0
  g.city.add_child(sign)
  for cart in g.carts:
   var actor=g.a.make(g.city,"man9")

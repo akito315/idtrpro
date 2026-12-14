@@ -25,15 +25,20 @@ mat.node_tree.links.new(a.outputs[0],nodes['Principled BSDF'].inputs['Base Color
 nodes['Principled BSDF'].inputs['Roughness'].default_value=.75
 # The library of video studies stays external. Read all available samples into Blender.
 studies={}
-for f in sorted(refs.glob('*.jpg'))+[Path(__file__).resolve().parents[1]/'Models'/'Wardrobe.png']:
+for f in sorted(refs.glob('*.png'))+[Path(__file__).resolve().parents[1]/'Models'/'Wardrobe.png']:
  im=bpy.data.images.load(str(f))
  w,h=im.size
  pixels=np.empty(w*h*4,'f');im.pixels.foreach_get(pixels)
  studies[f.stem]=pixels.reshape(h,w,4)[::-1,:,:3].copy()**2.2
  bpy.data.images.remove(im)
-print('Frame studies',len(studies))
+assert len(studies)>=116
+studies['front']=studies['walk_0']
+cuts_report=json.loads((refs/'cuts.json').read_text())
+assert len(cuts_report)>=23
+print('Blender MovieClip samples',len(studies)-2)
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from surface import Draper
+from performance import controls,shapes
 draper=Draper(studies)
 draper.attach(mat)
 for k in ['eat','fight','fall','run','jump','swim','smoke','walk','nimAg','MkSIS','sORyo','vzlnL','wVPor','eXpJz','FKrSK']:
@@ -41,10 +46,10 @@ for k in ['eat','fight','fall','run','jump','swim','smoke','walk','nimAg','MkSIS
 # Names, height factor, shoulder breadth, tunic, trousers, complexion, hair, face landmarks
 cast=[
  ('Alex - traveller',1,1,'564d36','b1946d','bb7956','342320',('front',768,381,110,19)),
- ('Dev - wedding guest',1.045,1,'f4e6cc','f1eade','aa6640','181619',('nimAg_0',274,133,31,6.4)),
- ('Lata - commuter',.902,.82,'813e40','ab9882','895539','1e1a16',('MkSIS_0',274,131,41,6.5)),
- ('Meera - runner',.954,.85,'651c24','7e1e2c','b6784f','20181a',('vzlnL_0',274,128,27,6.7)),
- ('Amit - porter',.98,.97,'9e8c72','594d40','825135','241f1b',('wVPor_0',274,131,42,7)),
+ ('Dev - wedding guest',1.045,1,'f4e6cc','f1eade','aa6640','181619',('nimAg_3',448,228,61.5,11.1)),
+ ('Lata - commuter',.902,.82,'813e40','ab9882','895539','1e1a16',('MkSIS_0',448,211,68,11.9)),
+ ('Meera - runner',.954,.85,'651c24','7e1e2c','b6784f','20181a',('vzlnL_0',448,207,47,12.25)),
+ ('Amit - porter',.98,.97,'9e8c72','594d40','825135','241f1b',('wVPor_0',448,199,63,11.2)),
  ('Bal - sparring club',1.04,1.14,'518fac','f2e7d5','925637','201d1a',None),
  ('Ravi - street poet',.937,.85,'55483c','514336','67402d','514941',None),
  ('Isha - pursuit',1.02,.97,'242830','1c2026','965a39','141313',None),
@@ -66,11 +71,11 @@ cast.extend([
  ('Reva - market visitor',.96,.85,'28394d','426486','965e44','201715',None)])
 cast.append(('Mina - riverside',.92,.85,'b8652b','253251','895539','6c665c',('Wardrobe',1536,1374,161,15.5)))
 cast.extend([
- ('Arvind - constable',1.02,1.06,'b6996f','aa8e66','9c6848','181618',('Wardrobe',1536,635,105,17)),
- ('Neel - college student',.986,.96,'23314b','344762','9a6844','191918',('Wardrobe',1536,160,84,17)),
- ('Kavya - doctor',.963,.87,'eae8e7','243455','aa6b47','271b1a',('Wardrobe',1536,403,127,14.5)),
- ('Viren - banker',1.045,1.035,'212939','1e2736','a27051','241c1a',('Wardrobe',1536,160,84,17)),
- ('Asha - constable',.975,.938,'b1966f','af916b','935f43','1a181a',('Wardrobe',1536,403,127,14.5))])
+ ('Arvind - constable',1.02,1.06,'b6996f','aa8e66','9c6848','181618',('XcYbi_0',448,236,61,10.5)),
+ ('Neel - college student',.986,.96,'23314b','344762','9a6844','191918',('O5aSz_0',448,223,56.5,10.6)),
+ ('Kavya - doctor',.963,.87,'eae8e7','243455','aa6b47','271b1a',('O1LGk_0',448,221,60,12.2)),
+ ('Viren - banker',1.045,1.035,'212939','1e2736','a27051','241c1a',('unD3A_0',448,211.5,54,11.8)),
+ ('Asha - constable',.975,.938,'b1966f','af916b','935f43','1a181a',('XWzpv_0',448,213,53,11.7))])
 def uniform(b):
  # Hand-cut collar points, pockets, breast plaques, piping and belt.
  if role in [23,27]:
@@ -122,7 +127,7 @@ def uniform(b):
 # Wardrobe study coordinates, fitted to the rest mesh. Only bake covered fabric.
 cuts={1:(159,497,198,730),2:(882,511,267,892),3:(399,474,235,908),4:(635,501,206,501),6:(1138,540,243,761),22:(1387,522,253,887)}
 def dress(x,y,z,t,c):
- if role not in cuts:return x,y,z,c
+ if role in (1,2,3,4) or role not in cuts:return x,y,z,c
  cx,waist,collar,hem=cuts[role]
  u=cx-x*395
  if y<0:
@@ -142,7 +147,7 @@ def dye(h):
  if not isinstance(h,str):return np.array(h)
  return (np.array(list(bytes.fromhex(h)))/255.)**2.2
 def v(x,y,z):return Vector((x,-z,y))
-def ring(b,col,profile,n=16,waves=0,tex=None):
+def ring(b,col,profile,n=16,waves=0,tex=None,cap=True):
  p,f,c=parts[b];base=len(p)
  for i,row in enumerate(profile):
   y,w,d,x,z=(*row,0,0)[:5]
@@ -157,7 +162,9 @@ def ring(b,col,profile,n=16,waves=0,tex=None):
    k=base+i*n+j;l=base+i*n+(j+1)%n
    if i:f.extend([(k-n,l-n,k),(l-n,l,k)])
  top=base+(len(profile)-1)*n
- for i in range(1,n-1):f.extend([(base,base+i+1,base+i),(top,top+i,top+i+1)])
+ for i in range(1,n-1):
+  if cap:f.append((base,base+i+1,base+i))
+  f.append((top,top+i,top+i+1))
 def oval(b,col,x,y,z,w,h,d,n=10):
  ring(b,col,[(y+h*sin(a),w*cos(a),d*cos(a),x,z) for a in np.linspace(-1.54,1.54,7)],n)
 def from_old(name):
@@ -173,18 +180,31 @@ def include(b,id,factor):
 def sample_color(source,x,y,scale):
  im=studies[source];h,w=im.shape[:2]
  return im[min(h-1,max(0,round(y*w/scale))),min(w-1,max(0,round(x*w/scale)))]
+def throat(x,y,z,t,c):
+ # Colour under the jaw and along the sternocleidomastoids.
+ s=.7+.16*sin(2*t+16*y)**2-.26*max(0,-cos(t))*min(1,max(0,y/.045))
+ return x,y,z-.008*sin(t)**2,c*s
 def face(x,y,z,t,c):
  front=max(0,-cos(t))
  def bell(cx,cy,w,h):
   return exp(-((abs(x)-cx)/w)**2-((y-cy)/h)**2)
- z-=front*(.023*bell(0,.136,.011,.026)+.01*bell(0,.127,.014,.009)+.009*bell(.046,.133,.02,.019)-.008*bell(.033,.157,.02,.011)+.009*bell(0,.095,.032,.013))
- if src and front>.06:
+ z-=front*(.018*bell(0,.137,.012,.028)+.009*bell(0,.122,.013,.01)
+          +.006*bell(.014,.121,.007,.006)+.007*bell(.044,.133,.023,.019)
+          -.006*bell(.033,.157,.022,.012)+.004*bell(.03,.171,.024,.01)
+          +.009*bell(0,.096,.033,.012)+.007*bell(0,.067,.032,.012)
+          +.003*bell(.008,.099,.012,.003)+.003*bell(0,.089,.018,.004)-.0018*bell(0,.093,.02,.0018)
+          +.004*bell(.032,.17,.026,.007)-.002*bell(.036,.147,.013,.005))
+ if src and front>.06 and y<.208:
   pic,scale,cx,cy,dist=src
   weight=min(1,(front-.06)*3.5)
+  if id in (2,3,11,13) or role==27:
+   weight*=min(1,max(0, (.031+.045*min(1,max(0,(y-.096)/.045))-abs(x))*75))
+   weight*=min(1,max(0,(y-.057)*52))
+  weight*=min(1,max(0,(.069-abs(x))*53))
   u=cx-x*dist/.033;vv=cy+(.157-y)*dist/.033*1.15
   tint=sample_color(pic,u,vv,scale)
   if not (tint[0]>.6 and tint[2]>.24 and tint[1]<.12) and min(tint)<.72:
-   if role in [24,26] and y<.117:
+   if role in [24,26] and y<.068:
     tint=tint*.25+c*.75
    c=c*(1-weight)+tint*weight*1.12
  return x,y,z,c
@@ -240,24 +260,126 @@ def pivot(name,parent,x,y,z):
  bones[name]=(parent,Vector((x,y,z)))
  parts[name]=([],[],[])
 def model():
- global key_part
+ global key_part,tags
  pivot('root','',0,0,0);pivot('body','root',0,0,0);pivot('chest','body',0,.973,0)
- pivot('neck','chest',0,.524,-.023);pivot('bag','chest',0,.459,.134)
+ pivot('neck','chest',0,.524 if hero else (.49 if id in [2,3,11,13] else .499),-.019);pivot('bag','chest',0,.459,.134)
  fem=id in (2,3,11,13) or role==27;sari=id in (2,3,13)
  gold='d2a453';edge='a46259' if id==2 else gold
  b='neck'
- ring(b,skin,[(-.05,.067,.065),(.047,.063,.062),(.104,.053,.055)])
- prof=[(.049,.021,.03,-.058),(.057,.041,.054,-.047),(.079,.058,.064,-.034),(.109,.069,.077,-.025),(.137,.076,.088,-.019),(.16,.077,.095,-.016),(.195,.078,.096,-.015),(.235,.074,.085,-.012),(.268,.051,.048,-.006),(.28,.009,.008,0)]
- profile=[(y,*[np.interp(y,[p[0] for p in prof],[p[k] for p in prof]) for k in (1,2)],0,np.interp(y,[p[0] for p in prof],[p[3] for p in prof])) for y in np.linspace(.049,.28,92 if hero else (44 if src else 17))]
- ring(b,skin,profile,148 if hero else (72 if src else 28),0,face)
- ring(b,hair,[(.09,.059,.056,0,.026),(.153,.079,.066,0,.014),(.196,.081,.09,0,-.006),(.222,.086,.106,0,-.016),(.258,.077,.088,0,-.012),(.287,.042,.056),(.293,.008,.019)],24,.003)
+ ring(b,skin,[(-.05,.078,.074),(.009,.065,.063),(.047,.049 if fem else .058,.056),(.102,.057,.053)],40,0,throat)
+ neck_start=len(parts[b][0])
+ prof=[(.049,.021,.036,-.051),(.057,.038,.056,-.039),(.079,.056,.068,-.032),(.109,.069,.079,-.025),(.137,.076,.088,-.019),(.16,.077,.095,-.016),(.195,.078,.096,-.015),(.222,.069,.079,-.012),(.24,.045,.05,-.006),(.249,.009,.008,0)]
+ profile=[(y,*[np.interp(y,[p[0] for p in prof],[p[k] for p in prof]) for k in (1,2)],0,np.interp(y,[p[0] for p in prof],[p[3] for p in prof])) for y in np.linspace(.049,.249,92 if hero else (68 if src else 17))]
+ ring(b,skin,profile,148 if hero else (96 if src else 28),0,face)
+ hair_start=len(parts[b][0])
+ # Swept hairline with lower temples and irregular ridges. The roots turn
+ # into the occipital mass instead of ending in a horizontal rim.
+ def hairline(a):
+  front=-cos(a)
+  brow=.202+.007*abs(sin(4*a))-.004*cos(13*a+role*.13)
+  behind=.102+.078*min(1,max(0,(front+.53)*2.8))
+  if front<.24:return behind-.025*exp(-((front-.2)/.12)**2)
+  amt=min(1,(front-.24)*2.23)
+  return (behind-.022*exp(-((front-.2)/.12)**2))*(1.-amt)+amt*brow
+ def scalp(a,f):
+  # Contour the temple independently from the crown. Short, swept quiff
+  # on the guest, centre part on the bun, soft fringe on the student.
+  f=min(1.,max(0.,f))
+  lower=hairline(a)
+  part=.0035*exp(-(sin(a)/.091)**2) if fem else 0.
+  h=lower+(.269+(.006 if role==1 else 0.)-lower)*sin(pi*.5*f)
+  h+=.004*sin(3*a+role)*sin(pi*f)-part+.004*f
+  half=1 if h<.203 else max(.016,cos((h-.203)*1.43/(.077 if role==1 else .071)))
+  width=(.079+.005*sin(f*4.6))*half
+  depth=(.102-.012*max(0,-cos(a))*(1-f)**7+.003*sin(f*5.3))*half
+  x=width*sin(a)+(.009 if role==1 else .002)*f
+  z=-.013+depth*cos(a)
+  return x,h,z
+ def crown(x,y,z,t,c):
+  f=y
+  x,y,z=scalp(t,f)
+  flow=65*t+19*f+2*sin(7*t+8*f)
+  dr=.001*sin(flow)+.0006*cos(flow*.46)
+  return x+dr*sin(t),y,z+dr*cos(t),c*(1.04+.22*cos(flow)+.24*sin(122*t+29*f))
+ ring(b,hair,[(f,1,1) for f in np.linspace(0,1,17)],96,0,crown,False)
+ lock_start=len(parts[b][0])
+ rng=random.Random(role*742+31)
+ if not hero and role not in (10,12,23):
+  for i in range(53):
+   angle=rng.random()*2*pi
+   ray=rng.uniform(.00045,.00145)
+   strand=[]
+   for t in np.linspace(0,1,10):
+    a=angle+(.21*sin(angle) if fem else .48)*t
+    xx,yy,zz=scalp(a,t*.94)
+    strand.append((yy+.0017*sin(pi*t),ray*(1.08-.96*t),ray*(1.08-.96*t),xx+.0007*sin(a),zz+.0007*cos(a)))
+   ring(b,dye(hair)*rng.uniform(.88,3.1),strand,5)
+  if fem:
+   for sign in [-1,1]:
+    for i in range(3):
+     offset=rng.uniform(-.001,.001)
+     ring(b,hair,[(.078+.118*t,.0003+.0008*t,.0004+.0009*t,sign*(.072+offset+.005*sin(t*8+i*.4)),-.03-.017*t+.009*sin(t*9)) for t in np.linspace(0,1,14)],6)
+ sections[b]=[(neck_start,hair_start,'face'),(hair_start,lock_start,'hair'),(lock_start,len(parts[b][0]),'lock')]
+ # Separate sclera, iris, lash line and eyelid rims follow the curvature of
+ # each eye socket. All offsets use the actual head profile in local space.
+ def eye_depth(x,y):
+  row=min(len(profile)-1,max(0,round((y-.049)/.2*(len(profile)-1))))
+  _,width,depth,_,cz=profile[row]
+  t=pi-math.asin(x/width)
+  return face(x,y,cz+depth*cos(t),t,dye(skin))[2]
+ def aperture(s,feature,rows):
+  p,f,c=parts[b]
+  first=len(p)
+  count=36
+  for j in range(rows+1):
+   v=j/rows
+   for i in range(count+1):
+    u=i*2/count-1
+    x=s*.032+u*.0146
+    arc=(1-u*u)**.72
+    mid=.1568+s*u*.0012
+    bottom=mid-.00294*arc
+    top=mid+.00412*arc
+    if feature=='eye':
+     y=bottom+(top-bottom)*v
+     r=math.hypot(x-s*.032,y-.1578)
+     iris=math.atan2(y-.1578,x-s*.032)
+     # Shadow from the lid, radial striations, dark limbus and catchlight.
+     col=dye('ae9787')*(.89-.49*v**2-.28*u*u)
+     if r<.00635:col=dye('422e24')*(.76+.2*sin(31*iris)+.11*cos(46*iris))
+     if r<.0036 or .0053<r<.00625:col=dye('110d0d')
+     if math.hypot(x-s*.032+.0019,y-.1591)<.00084:col=dye('ded5b9')
+     depth=.00092+.0019*(1-u*u)*sin(pi*v)
+    else:
+     high=feature=='upper'
+     y=(top+.0049*v*arc) if high else (bottom-.0035*v*arc)
+     depth=.0020*(1-v)+.0017*sin(pi*v)-.0003*v
+     tint=face(x,y,0.,pi,dye(skin))[3]
+     col=.68*tint+.32*dye(skin)*(.5 if high else .84)
+     if high and j in [0,1]:col=dye(hair)*.38
+     elif j==0:col=dye(skin)*.23
+    p.append((x,y,eye_depth(x,y)-depth));c.append(col)
+    k=len(p)-1
+    if j and i:
+     tri=[(k-count-2,k,k-count-1),(k-count-2,k-1,k)]
+     f.extend([tuple(reversed(q)) for q in tri] if feature=='lower' else tri)
+  sections[b].append((first,len(p),feature))
+ for sign in [-1,1]:
+  for label,rows in [('eye',17),('upper',5),('lower',4)]:aperture(sign,label,rows)
  if fem:
-  oval(b,hair,0,.107,.083,.079,.08,.065,16)
-  if id!=2:oval(b,'a32020',0,.18,-.112,.004,.005,.003)
+  oval(b,hair,0,.132,.074,.074,.067,.063,28)
+  if id!=2:oval(b,'a32020',0,.18,-.112,.003,.004,.002)
+  if role==3:
+   for i in range(9):oval(b,'bb8a40',-.003,.193+i*.006,-.121+.003*i,.0022,.0032,.003,8)
+   oval(b,'d6a556',-.003,.197,-.122,.008,.011,.004,14)
  if not src:oval(b,'723834',0,.094,-.108,.026,.004,.004)
  for s in [-1,1]:
-  oval(b,skin,.076*s,.139,-.003,.012,.026,.016)
-  if fem:oval(b,gold,.081*s,.104,-.007,.01,.019,.011)
+  oval(b,dye(skin)*.78,.076*s,.139,-.006,.011,.026,.016,16)
+  oval(b,dye(skin)*.48,.081*s,.14,-.016,.006,.014,.009,12)
+  ring(b,dye(skin)*.69,[(.115+.04*t,.0027,.0021,s*(.081+.004*sin(t*pi)),-.009-.007*sin(t*5)) for t in np.linspace(0,1,12)],8)
+  if fem:
+   ring(b,'c58e46',[(.092,.011,.01,.082*s,-.016),(.099,.012,.01,.082*s,-.016),(.116,.002,.004,.081*s,-.016)],18)
+   oval(b,gold,.081*s,.115,-.018,.006,.006,.006,12)
   if not src:
    oval(b,'d2b8a1',.032*s,.155,-.1,.015,.005,.004)
    oval(b,'251e18',.032*s,.155,-.103,.006,.006,.003)
@@ -299,39 +421,58 @@ def model():
   p,f,c=parts['bag'];xyz=np.array(p)
   c[:]=np.array(c)*(.8+.105*np.sin(44*xyz[:,1]+np.sin(xyz[:,0]*16))+.075*np.sin(xyz[:,0]*245))[:,None]
  else:
-  ring(b,shirt,[(y,.164+.029*sin((y-.28)*13)+.012*cos(y*14),.125+.013*cos(15*y)) for y in np.linspace(-.034,.415,34)]+[(.45,.188,.116),(.488,.15,.094),(.502,.102,.084),(.525,.08,.078)],58,.003,stitched)
-  if not sari:ring(b,shirt,[(.48,.106,.104),(.531,.079,.078)],22,.002)
-  if not sari and role not in [24,25,26]:
-   for j in range(7):oval(b,gold if id==1 else 'd2bea5',0,.073*j+.024,-.135-.009*sin(1.5*j),.009,.009,.007,6)
+  # Smooth side seams from the hem to the collar. The original full-body cuts
+  # use the calibrated torso width, rather than a sinusoidal waist.
+  wf=.154 if role==1 else (.164 if sari else .17)
+  prof=[(-.048,.15 if id in [1,2,3,13] else .173,.102 if id in [1,2,3,13] else .129),(.038,.154 if id in [1,2,3,13] else .169,.111 if id in [1,2,3,13] else .125),(.133,wf,.116),(.203,wf+.002,.12),
+        (.305,.18,.134),(.361,.19,.141 if fem else .137),(.407,.193,.129),
+        (.453,.192,.114),(.477,.176,.099),(.494,.139,.087),(.511,.09,.073),(.515,.067,.068)]
+  ring(b,shirt,[(y,*[np.interp(y,[p[0] for p in prof],[p[k] for p in prof]) for k in (1,2)]) for y in np.linspace(-.048,.515,65)],72,.0017,stitched)
+  if not sari and role!=1:ring(b,shirt,[(.473,.102,.091),(.52,.08,.075),(.533,.072,.075)],32,.001)
+  if not sari and role not in [1,24,25,26]:
+   for j in range(7):
+    h=.071*j+.027
+    oval(b,'bfa784',0,h,-np.interp(h,[p[0] for p in prof],[p[2] for p in prof]),.005,.005,.004,10)
  if role>=23:uniform(b)
- if role in [3,22,2]:
+ if role in [22,2]:
   for j in range(23):
    u=(j-11)/11
-   oval(b,('dbac64' if role==3 else '382c21'),.09*u,.386+.093*u*u,-.145+.034*u*u,.004,.005,.005,6)
-  oval(b,gold,0,.38,-.15,.013,.017,.006)
+   oval(b,('dbac64' if role==3 else '382c21'),.092*u,.401+.068*u*u,-.135+.046*u*u,.004,.005,.005,6)
+  oval(b,gold,0,.397,-.138,.009,.014,.006)
  if role==6:
   for sign in [-1,1]:
    ring(b,'8f4a39',[(u,.022,.017,sign*(.096+.023*sin(7*u)),-.129+.066*max(0,u-.39)*5) for u in np.linspace(.111,.497,28)],14,.005)
  if id==1:
-  ring(b,gold,[(.507,.095,.085),(.535,.092,.084)])
-  for j in range(4):oval(b,gold,-.115+.021*j,.394,-.134,.012,.021,.009)
+  ring(b,'dcc6a2',[(.491,.092,.093,0,-.006),(.509,.085,.085,0,-.008),(.541,.078,.078,0,-.013)],48)
+  ring(b,'ac7b42',[(.54,.079,.079,0,-.013),(.545,.078,.078,0,-.013)],48)
  if id in (9,10,11) and role<23:
   if id==9:ring(b,'334b4e',[(-.29,.198,.155,0,-.016),(.117,.185,.126,0,-.018),(.411,.126,.05,0,-.117)],20,.005)
   else:oval(b,'b98747',-.089,.34,-.123,.041,.028,.01)
  if sari:
-  # Pleated pallu crossing the torso and flowing over one shoulder.
-  for dx in ([0,.082,-.082] if role not in cuts else []):
-   ring(b,pants if not dx else edge,[(u,.104 if not dx else .013,.032,.103-u*.49+dx,-.12-.025*sin(u*6)) for u in np.linspace(.01,.524,19)],14,.003)
-  ring(b,pants,[(-.69,.101,.039,-.24,.124),(-.12,.094,.06,-.218,.132),(.24,.085,.067,-.173,.122),(.513,.069,.1,-.119,.038)],22,.012)
-  ring(b,edge,[(-.69,.107,.048,-.24,.124),(-.639,.105,.046,-.235,.124)],22,.008)
+  # Keep the outer border clear of the arm. It is attached at the shoulder,
+  # flares over the forearm, then hangs as a free, pleated end.
+  side=1 if id==2 else -1
+  def silk(x,y,z,t,c):
+   return x,y,z+.009*sin((x+.01*sin(y*9))*177),c
+  wrap_start=len(parts[b][0])
+  ring(b,pants,[(y,.083+.011*cos(y*9),.044,side*(.16+.10*min(1,(.49-y)*2.95)+.045*max(0,-y)),.019+.098*min(1,(.49-y)*2.85)) for y in np.linspace(-.832,.49,85)]+[(.497,.043,.048,.148*side,-.002),(.501,.016,.021,.142*side,.001)],36,.004,silk)
+  sections['chest']=[(wrap_start,len(parts[b][0]),'wrap')]
  if sari or (id in [1,5,6,8,11] and role!=26):
   pivot('hem','body',0,1.,0)
   key_part='hem'
   length=.91 if sari else (.54 if id==1 or role==25 else .37)
-  r=.167 if sari else .175
   drape=pants if sari else shirt
-  ring('hem',drape,[(y,r+.065*(-y)+.013*cos(7*y),.139-.071*y) for y in np.linspace(-length,.06,91)],110,.01 if sari else .005,stitched)
-  if sari or id==1:ring('hem',edge,[(-length,r+.05*length,.166+.068*length),(-length+.045,r+.048*length,.159+.068*length)],46,.009)
+  def pleat(x,y,z,t,c):
+   fall=max(0,-y/length)
+   if sari:
+    fold=(.008+.012*fall)*sin(38*t+y*3)*max(0,-cos(t))**12
+    z+=fold
+    x+=.023*sin(y*5)
+   if id==1 and cos(t)<-.87 and y<-.12:
+    z+=.023*exp(-abs(x)*115)
+   return stitched(x,y,z,t,c)
+  ring('hem',drape,[(y,.164+.029*min(1,max(0,-y*7))+.026*max(0,-y),.125+.026*min(1,max(0,-y*6))-.043*y) for y in np.linspace(-length,.025,79)],100,.006 if sari else .0025,pleat)
+  if sari and role not in (2,3):ring('hem',edge,[(-length,.228,.198),(-length+.046,.227,.195)],54,.007)
  if role==25:
   for s in [-1,1]:
    ring('hem','e9e8e5',[(-.52,.061,.026,s*.151,-.102),(-.185,.071,.026,s*.125,-.12),(.055,.065,.026,s*.116,-.106)],16,.002)
@@ -344,23 +485,35 @@ def model():
  else:ring('body',pants,[(.838,.124,.089),(.919,.172,.123),(1.03,.149,.11)])
  for i,s in enumerate([-1,1]):
   arm,elbow,wrist,leg,knee,ankle=[k+str(i) for k in ['arm','elbow','wrist','leg','knee','ankle']]
-  pivot(arm,'chest',.18*s,.449,0);pivot(elbow,arm,.061*s,-.301,0);pivot(wrist,elbow,.006*s,-.231,0)
+  pivot(arm,'chest',.18*s,.449,0)
+  pivot(elbow,arm,(.061 if hero else .043)*s,-.301,0)
+  pivot(wrist,elbow,(.006 if hero else -.006)*s,-.231,0)
   pivot(leg,'body',.081*s,.939,0);pivot(knee,leg,.037*s,-.415,0);pivot(ankle,knee,.026*s,-.415,0)
-  ring(arm,skin if (sari or id in [6,9,10,12]) else shirt,[(-.33,.043,.043,.061*s),(-.254,.047,.052,.052*s),(-.1,.054,.062,.034*s)])
+  if hero:ring(arm,shirt,[(-.33,.043,.043,.061*s),(-.254,.047,.052,.052*s),(-.1,.054,.062,.034*s)])
+  else:ring(arm,skin if (sari or id in [6,9,10,12]) else shirt,[(-.336,.033,.037,.043*s),(-.308,.039,.042,.043*s),(-.254,.041,.047,.04*s),(-.18,.046,.051,.034*s),(-.1,.049,.054,.024*s)],24)
   short=sari or id in [6,9,10,12]
   key_part='arm'
   if hero:
    ring(arm,shirt,[(-.334,.026,.028,s*.061)]+[(y,.065+.006*cos(y*29),.074+.007*cos(y*17),min(.058,max(.008,-y*.225))*s) for y in np.linspace(-.302,-.047,49)]+[(.003,.064,.071),(.03,.051,.059,-.009*s),(.051,.025,.035,-.023*s)],38,.003,sleeve)
-  else:ring(arm,shirt,[(y,.065+.007*sin(-y*10),.074+.006*sin(-y*10),min(.061,max(0,-y*.266))*s) for y in np.linspace(-.155 if short else -.316,.014,18)]+[(.05,.032,.034,-.021*s)],20,.004)
-  ring(elbow,skin if short or id==4 else shirt,[(-.255,.025,.03,.007*s),(-.152,.035,.041,.006*s),(-.067,.046,.048),(.012,.039,.04)])
+  else:
+   ring(arm,shirt,[(y,.055+.002*sin(-y*17),.062+.004*sin(-y*13),min(.043,max(0,-y*.18))*s)
+                   for y in np.linspace(-.177 if short else -.318,-.015,29)]
+                   +[(.008,.052,.056,-.005*s),(.028,.041,.044,-.01*s),(.04,.027,.03,-.018*s),(.047,.008,.011,-.028*s)],32,.002)
+   if sari:ring(arm,'b98d50',[(-.179,.058,.067,.031*s),(-.157,.059,.069,.029*s)],28,.001)
+  ring(elbow,skin if short or id==4 else shirt,[(-.245,.024,.029,-.005*s),(-.152,.032,.038,-.004*s),(-.076,.043,.044),(-.038,.043,.046),(.019,.037,.041)],24)
   if not short:
    key_part='elbow'
    if hero:
     ring(elbow,shirt,[(y,.062+.094*y,.067+.102*y,.006*s) for y in np.linspace(-.209,.012,52)]+[(.042,.031,.036)],38,.003,sleeve)
     ring(elbow,'514637',[(-.234,.039,.04),(-.228,.043,.043),(-.202,.047,.047),(-.197,.043,.044)],32,.002)
-   else:ring(elbow,shirt,[(y,.055+.033*y,.061+.049*y,.006*s) for y in np.linspace(-.125 if id==4 else -.229,.026,22)],20,.005)
-   if id==1:ring(elbow,gold,[(-.23,.052,.056),(-.2,.05,.055)])
-  if sari or id==1:ring(elbow,gold,[(-.228,.034,.036),(-.203,.035,.037)])
+   else:ring(elbow,shirt,[(y,.054+.061*y,.059+.073*y,-.005*s) for y in np.linspace(-.125 if id==4 else -.226,.028,32)],32,.003)
+   if id==1:
+    ring(elbow,'c39551',[(-.226,.042,.045,-.005*s),(-.22,.043,.044,-.005*s)],28)
+  if sari:
+   for u in range(4):
+    ring(elbow,'bc843d' if u%2 else 'e8be70',[(v,.033,.037,-.006*s) for v in [-.232+u*.008,-.226+u*.008]],24)
+  if not hero:
+   ring(elbow,skin,[(-.252,.022,.028,-.006*s),(-.225,.027,.032,-.006*s),(-.162,.032,.035,-.004*s)],20)
   if hero:
    include(wrist,13+6*i,.83)
    include(leg,27+i*6,[1.48,1.45,1.41]);include(knee,26+i*6,[1.48,1.45,1.41]);include(ankle,25+i*6,[1.28,.77,.45])
@@ -375,14 +528,18 @@ def model():
   if role==22 and i==1:
    ring(wrist,'a08668',[(-.375,.075,.073),(-.32,.109,.108),(-.28,.103,.09),(-.14,.033,.03),(-.085,.02,.03)],28,.009)
   include(wrist,13+6*i,dye(skin)/dye('b47a59'))
-  ring(leg,pants,[(-.453,.063,.07,.037*s),(-.323,.074,.077,.032*s),(-.168,.085,.088,.022*s),(-.057,.09,.102,.009*s),(.052,.074,.077)],14,.004)
+  ring(wrist,skin,[(-.057,.021,.032),(-.03,.024,.033),(.009,.025,.031),(.038,.024,.029)],22)
+  ring(leg,pants,[(-.453,.061,.068,.037*s),(-.323,.068,.075,.032*s),(-.168,.079,.087,.022*s),(-.057,.088,.097,.009*s),(.052,.074,.077)],24,.003)
   ring(knee,skin if id in (6,8) and role!=26 else pants,[(-.45,.034,.039,.026*s),(-.22,.052,.062,.015*s),(-.034,.053,.065),(.016,.051,.064)])
   if id not in [6,8] or role==26:
    oval(knee,pants,0,0,0,.065,.072,.074)
    ring(knee,pants,[(-.422,.055,.061,.026*s),(-.38,.061,.063,.025*s),(-.336,.055,.058,.022*s),(-.147,.067,.08,.013*s),(.039,.065,.073)],16,.005)
   elif id==8:ring(knee,pants,[(-.205,.072,.078,.015*s),(.035,.072,.083)],15,.005)
   oval(ankle,('dad7cf' if role in (24,25) else '242227') if role>=23 else (skin if id in [2,4,5,6,8] else '33231a'),0,-.061,-.046,.056,.048,.122)
-  if id in [1,3,7,9,10,11,12,13] or role>=23:oval(ankle,'241d1b',0,-.096,-.048,.061,.015,.13)
+  if id in [1,3,7,9,10,11,12,13] or role>=23:
+   ring(ankle,'241d1b',[(-.109,.055,.125,0,-.051),(-.098,.061,.137,0,-.05),(-.084,.06,.136,0,-.05),(-.08,.057,.13,0,-.05)],32)
+   ring(ankle,'30231b' if role not in [24,25] else 'e1d8cc',[(-.089,.06,.132,0,-.052),(-.067,.058,.126,0,-.054),(-.051,.054,.116,0,-.053),(-.028,.048,.081,0,-.025),(-.009,.042,.062,0,-.004)],32)
+   if id==1:oval(ankle,'aa844f',0,-.033,-.113,.036,.007,.008,16)
 
 import subprocess
 from mathutils import Euler
@@ -391,7 +548,7 @@ for line in track.splitlines():
  if line.startswith('['):
   k,j,val=json.loads(line)
   info['clips'].setdefault(k,[]).append(val)
-assert len(info['clips'])==24 and all(len(t)==48 for t in info['clips'].values())
+assert len(info['clips'])==26 and all(len(t)==48 for t in info['clips'].values())
 order=['body','chest','neck','bag','hem']+[s+str(i) for pair in [('arm','elbow','wrist'),('leg','knee','ankle')] for i in range(2) for s in pair]
 info['order']=order
 actions=[]
@@ -403,7 +560,7 @@ for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
   study={5:(634,106,17),7:(403,127,14.5),8:(634,106,17),9:(160,84,17),10:(634,106,17),11:(403,127,14.5),12:(634,106,17),13:(877,163,15)}
   src=('Wardrobe',1536,*study.get(id,(159,84,17)))
  random.seed(id)
- bones={};parts={};hero=id==0
+ bones={};parts={};sections={};hero=id==0
  model()
  if 'hem' not in bones:pivot('hem','body',0,1.,0)
  arm=bpy.data.armatures.new(name)
@@ -425,8 +582,16 @@ for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
  bpy.ops.object.mode_set(mode='OBJECT')
  actor.location=((role%6-2.5)*1.32,(role//6)*2.5,0)
  actor.scale=(width*height,height,height)
+ # Measured arm span at elbow height sets a small individual fit correction.
+ if role in (1,2,3,4,23,24,25,26,27):
+  ref=src[0].split('_')[0]
+  a,b=cuts_report[ref]['spans'][0][1]
+  actor['SourceSpanPx']=b-a
+  actor['Study']=ref
+  width*=float(np.clip((b-a)/(178 if role!=2 else 157),.965,1.035))
+  actor.scale.x=width*height
  actor.rotation_euler.z=pi
- surface=dict(uv=[],details=[],pos=[],normal=[],rgb=[],idx=[],bones=[],weights=[])
+ surface=dict(uv=[],field=[],details=[],pos=[],normal=[],rgb=[],idx=[],bones=[],weights=[])
  offset=0
  for key,(p,f,c) in parts.items():
   if not p:continue
@@ -436,11 +601,15 @@ for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
   me.polygons.foreach_set('use_smooth',np.ones(len(f),dtype=bool))
   attr=me.color_attributes.new(name='Dye',type='FLOAT_COLOR',domain='POINT')
   attr.data.foreach_set('color',np.array(np.c_[c,np.ones(len(c))],'f').ravel())
-  uv,detail=draper.project(role,key,p,src)
+  tags=np.full(len(p),'base',dtype='<U5')
+  for begin,end,tag in sections.get(key,[]):tags[begin:end]=tag
+  uv,detail=draper.project(role,key,p,src,tags)
+  field=controls(key,p,tags)
   me.uv_layers.new(name='Tailored').data.foreach_set('uv',np.array(uv[np.array(f).flatten()],'f').ravel())
   me.attributes.new(name='Fabric',domain='POINT',type='FLOAT').data.foreach_set('value',np.array(detail[:,0],'f'))
   me.materials.append(mat)
   ob=bpy.data.objects.new(me.name,me);scene.collection.objects.link(ob);ob.parent=actor
+  if key=='neck':shapes(ob,field)
   group=ob.vertex_groups.new(name=key);group.add(list(range(len(p))),1.,'REPLACE')
   # Smooth elbow, shoulder and knee seams using shared weights on each side of a joint.
   indices=np.zeros((len(p),4),np.int32);weights=np.zeros((len(p),4),'f')
@@ -471,7 +640,7 @@ for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
    me.vertices.foreach_get(attr,arr);return arr.reshape(-1,3)[:,[0,2,1]]*[1,1,-1]
   rgb=np.empty(len(p)*4,'f');me.color_attributes['Dye'].data.foreach_get('color',rgb)
   assert np.allclose(rgb.reshape(-1,4)[:,:3],c)
-  for k,vec in dict(uv=uv,details=detail,pos=read('co'),normal=read('normal'),rgb=rgb.reshape(-1,4)[:,:3],idx=np.array(f)+offset,bones=indices,weights=weights).items():surface[k].append(vec)
+  for k,vec in dict(uv=uv,field=field,details=detail,pos=read('co'),normal=read('normal'),rgb=rgb.reshape(-1,4)[:,:3],idx=np.array(f)+offset,bones=indices,weights=weights).items():surface[k].append(vec)
   offset+=len(p)
  item={'start':out.tell(),'attrs':{},'type':'tailored'}
  write_node('',0,Matrix.Identity(4),len(info['meshes']))
@@ -489,7 +658,7 @@ for role,(name,height,width,shirt,pants,skin,hair,src) in enumerate(cast):
      bone.keyframe_insert('rotation_quaternion',frame=frame,group=key)
      if key=='body':
       bone.location.z=sample[0];bone.keyframe_insert('location',frame=frame,group=key)
- actor.animation_data.action=actions[[1,1,1,2,13,7,12,2,6,20,19,21,11,22][id]]
+ actor.animation_data.action=actions[{1:0,3:0,5:24,8:25,23:1,24:21,25:0,26:2,27:1}.get(role,[1,1,1,2,13,7,12,2,6,20,19,21,11,22][id])]
  print('Actor',name,len(sec))
 out.close()
 draper.finish(raw/'Tailor.png')

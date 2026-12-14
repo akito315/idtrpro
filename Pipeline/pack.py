@@ -42,6 +42,7 @@ with zipfile.ZipFile(root/'city.pak','w',zipfile.ZIP_DEFLATED,compresslevel=5) a
   chunks.append(idx.tobytes())
   if 'bones' in raw:chunks.extend([raw['bones'].tobytes(),raw['weights'].tobytes()])
   if 'details' in raw:chunks.append(block(raw['details'].reshape(-1,2),35))
+  if 'field' in raw:chunks.append(raw['field'].tobytes())
   item['size']=list(map(len,chunks))
   item['radius']=float(max(np.ptp(p,axis=0)))
   pack.writestr(str(i),b''.join(chunks))

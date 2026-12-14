@@ -33,6 +33,13 @@ func lighting():
  lens.material_override=grading
  cam.add_child(lens)
  add_child(sun)
+ var bounce=DirectionalLight3D.new()
+ bounce.name="CoolSky"
+ add_child(bounce)
+ bounce.light_color=Color("e7ecff")
+ bounce.light_energy=.31
+ bounce.light_specular=.36
+ bounce.look_at_from_position(Vector3(8,6,4),Vector3.ZERO)
  sun.shadow_enabled=true
  sun.directional_shadow_max_distance=62
  sun.shadow_bias=.043
@@ -55,7 +62,8 @@ func change_time(to_night):
  sky.set_shader_parameter("dusk",a.night)
  for m in a.materials.values():m.set_shader_parameter("dusk",a.night)
  env.ambient_light_color=Color("8699d4") if night else Color("d6e4fc")
- env.ambient_light_energy=.32 if night else .435
+ env.ambient_light_energy=.28 if night else .321
+ get_node("CoolSky").light_energy=.13 if night else .32
  env.fog_density=.011 if night else .0025
  env.fog_light_color=Color("263454") if night else Color("ffe6c2")
  env.fog_light_energy=.66 if night else .568
@@ -149,6 +157,7 @@ func _ready():
  cam.far=520
  lighting()
  a.make(city,"city")
+ preload("streetscape.gd").new().build(self)
  for c in a.plan.carts:
   var s=a.make(city,"cart")
   s.position=a.at(Vector2(c[0],c[1]))

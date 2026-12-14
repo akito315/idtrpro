@@ -1,18 +1,22 @@
 """Blender material baker. UVs are fitted in rest space, independent of animated bone poses."""
 from pathlib import Path
 import bpy,numpy as np
+from performance import texture_cut
 class Draper:
  def __init__(self,studies):
   self.samples=studies
-  self.size=(2560,1280)
-  self.pixels=np.zeros((1280,2560,4),'f')
+  self.size=(3072,2816)
+  self.pixels=np.zeros((2816,3072,4),'f')
   self.pixels[:,:,:3]=.09
   self.pixels[:,:,3]=1
   self.origin={'Wardrobe':(0,0),'front':(1552,0)}
   for j,k in enumerate(['nimAg_0','MkSIS_0','vzlnL_0','wVPor_0']):
-   self.origin[k]=(2290-int(studies[k].shape[1]/2),j*224)
-  self.image=bpy.data.images.new("Tailor | fabric & skin",width=2560,height=1280,alpha=False)
- def project(self,role,key,points,src):
+   self.origin[k]=(448*j,1280)
+  self.origin['nimAg_3']=(1792,1280)
+  for j,k in enumerate(['XcYbi_0','O5aSz_0','O1LGk_0','unD3A_0','XWzpv_0']):
+   self.origin[k]=(448*j,2016)
+  self.image=bpy.data.images.new("Tailor | fabric & skin",width=3072,height=2816,alpha=False)
+ def project(self,role,key,points,src,tags):
   x,y,z=np.array(points).T
   n=len(x)
   mix=np.zeros(n)
@@ -21,14 +25,29 @@ class Draper:
   v=np.zeros(n)
   source='front'
   def ease(p):return np.clip(p,0,1)
-  if key=='neck' and src:
+  cut=texture_cut(role,key,x,y,z,tags,self.samples)
+  if cut is not None:
+   source,u,v,mix=cut
+  elif key=='neck' and src:
    source,scale,cx,cy,dist=src
    sx=self.samples[source].shape[1]/scale
    u=sx*(cx-x*dist/.033)
    v=sx*(cy+(.157-y)*dist/.033*1.15)
-   skin=ease((.203-y)*92)*ease((y-.042)*69)*ease((-z-.022)*46)
-   mix=skin*ease((.073-abs(x))*93)*.95
-   if role in [24,26]:mix*=ease((y-.113)*70)
+   skin=ease((.219-y)*86)*ease((y-.041)*68)*ease((-z-.023)*46)*(tags=='face')
+   mix=skin*ease((.071-abs(x))*66)*.99
+   skin=np.where((tags=='hair')|(tags=='lock'),-1.,skin)
+   skin[tags=='eye']=2.
+   skin[(tags=='lower')|(tags=='upper')]=.87
+   if role in [24,26]:mix*=ease((y-.063)*78)
+   if role in (2,3,11,13,15,17,19,21,22,25,27):
+    mix*=ease((.031+.045*ease((y-.096)/.045)-abs(x))*75)*ease((y-.057)*52)
+   # Sample the visible sweep and the real parting on the front of the hair.
+   if role in (1,2,3,4,24,25,26,27):
+    h=(tags=='hair')&(z<-.03)
+    u[h]=sx*(cx-x[h]*dist/.033)
+    v[h]=np.maximum(3.,sx*(cy+(.157-y[h])*dist/.033*1.14))
+    hair_sample=self.samples[source][v[h].astype(int),u[h].astype(int)]
+    mix[h]=.72*ease((-z[h]-.03)*28)*ease((.092-hair_sample.max(axis=1))*17)
   elif role==0 and key=='chest':
    u=380-x*592
    v=517-y*574
@@ -73,8 +92,9 @@ class Draper:
     invalid=(patch[:,:,2]>patch[:,:,1]*1.36)&(patch[:,:,0]>.45)
     patch[invalid]=[.089,.069,.042]
    else:
-    invalid=np.min(patch,axis=2)>.82
-    patch[invalid]=[.145,.068,.038]
+    invalid=np.min(patch,axis=2)>(.975 if source=='nimAg_0' else .84)
+    if source=='O1LGk_0':patch[invalid]=[.78,.79,.78]
+    else:patch[invalid]=[.145,.068,.038]
    self.pixels[c+top:d+top,a+left:b+left,:3]=patch
   uv=np.c_[(u+left+.5)/self.size[0],1-(v+top+.5)/self.size[1]]
   return uv,np.c_[mix,skin]

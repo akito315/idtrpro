@@ -1,6 +1,7 @@
 extends RefCounted
 # Mesh data is stored once per distinct piece (including skinned character parts).
 const TYPES={
+ "fixtures":[22,"tin",1.],"linen":[21,"stucco",.74],
  "tailored":[20,"stucco",.38],
  "ganges":[18,"asphalt",2.],"flotsam":[19,"dust",1.],
  "branches":[15,"grass",2.],"undergrowth":[16,"grass",3.],"grime":[17,"dust",.24],
@@ -59,11 +60,12 @@ func mesh(id):
   var n=int(desc.size[i])
   if n>0:
    var chunk=stream.slice(cursor,cursor+n)
-   var slot=[Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_INDEX,Mesh.ARRAY_BONES,Mesh.ARRAY_WEIGHTS,Mesh.ARRAY_TEX_UV2][i]
-   arrays[slot]=chunk.to_int32_array() if i in [4,5] else (chunk.to_float32_array() if i==6 else bytes_to_var(chunk))
+   var slot=[Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_INDEX,Mesh.ARRAY_BONES,Mesh.ARRAY_WEIGHTS,Mesh.ARRAY_TEX_UV2,Mesh.ARRAY_CUSTOM0][i]
+   arrays[slot]=chunk.to_float32_array() if i==8 else chunk.to_int32_array() if i in [4,5] else (chunk.to_float32_array() if i==6 else bytes_to_var(chunk))
    cursor+=n
  var a=ArrayMesh.new()
- a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+ var flags=(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) if arrays[Mesh.ARRAY_CUSTOM0]!=null else 0
+ a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},flags)
  meshes[id]=a
  return a
 
@@ -125,6 +127,16 @@ func make(parent,kind):
   geometry.skin=skeleton.create_skin_from_rest_transforms()
   geometry.extra_cull_margin=1.
   rig.skeleton=skeleton
+  # Each person can blink and move independently, even on Compatibility.
+  rig.fabric=geometry.material_override.duplicate()
+  geometry.material_override=rig.fabric
+  rig.clock=-1.
+  rig.offset=fposmod(float(out.get_instance_id()%617)*.438,6.28)
+  rig.hang=Vector3.ZERO
+  rig.rate=Vector3.ZERO
+  rig.last_pos=Vector3.ZERO
+  rig.last_angle=0.
+  rig.prev_speed=Vector3.ZERO
   rig.bindings=[]
   for name in info.order:rig.bindings.append(skeleton.find_bone(name))
   rig.eat=box(rig.wrist0,Vector3(0,-.105,-.041),Vector3(.093,.068,.08),"d28436")
