@@ -1,0 +1,34 @@
+name: Test packaged EXE on Windows
+on:
+  push:
+    branches: [check/windows-0.7.1]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release
+      - name: Reconstruct and verify the exact EXE package
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd .github/release
+          cat win.part* > India-Travel-Simulator-Windows-x64.zip
+          sha256sum -c SHA256SUMS.txt
+      - name: Open the Windows build and check its gameplay tests
+        shell: pwsh
+        run: |
+          $game = Join-Path $env:RUNNER_TEMP 'Game'
+          Expand-Archive -LiteralPath .github/release/India-Travel-Simulator-Windows-x64.zip -DestinationPath $game
+          $app = Join-Path $game 'IndiaTravelSimulator.exe'
+          $log = Join-Path $game 'launch.log'
+          $process = Start-Process -FilePath $app -WorkingDirectory $game -ArgumentList @('--headless', '--log-file', 'launch.log', '--', '--test') -PassThru -Wait
+          $text = Get-Content -Raw -Path $log
+          Write-Output $text
+          if ($process.ExitCode -ne 0 -or $text -notmatch 'VERIFIED 880 tests, errors 0' -or $text -match 'SCRIPT ERROR') { throw 'Windows smoke test failed' }
+
