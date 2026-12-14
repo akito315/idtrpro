@@ -15,6 +15,7 @@ with sync_playwright() as p:
     print('Objects',len(info['objects']),'unique meshes',len(info['meshes']),'vertices',info['verts'],'triangles',info['faces'],'bytes',info['top'],flush=True)
     (out/'mesh.json').write_text(json.dumps(info))
     (out/'lettering.png').write_bytes(base64.b64decode(page.evaluate("atlas.split(',')[1]")))
+    if page.evaluate('typeof branches!=="undefined"'):(out/'branches.png').write_bytes(base64.b64decode(page.evaluate("branches.split(',')[1]")))
     with (out/'mesh.bin').open('wb') as f:
         for off in range(0,info['top'],524288):
             f.write(base64.b64decode(page.evaluate('n=>getChunk(n)',off)))

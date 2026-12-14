@@ -230,6 +230,7 @@ function detail(){
  // Riparian thickets and a shaded pedestrian promenade. Leave the path open.
  const trees=new Batch()
  function canopy(x,z,h){
+  globalThis.nativeStands?.push([x,z,h])
   trees.tube(0x473b2c,x,h*.35,z,.182,h*.7,9,.63)
   for(let i=0;i<8;i++){
    const a=i*2.4,dx=h*.261*sin(a),dz=h*.261*cos(a)
@@ -258,7 +259,7 @@ function detail(){
    garden(obj,0,0,angle(r)+pi/2,0)
   }
  }
- trees.finish(scene)
+ if(!globalThis.nativeStands)trees.finish(scene)
 
  for(let j=0;j<470;j++){
   const x=rng()*360-180,z=rng()*300-150

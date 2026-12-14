@@ -5,7 +5,7 @@ let html=read('src/page.html').replace('__TRAFFIC__',()=>fs.readFileSync('../Tra
 const reel=process.argv.includes("--reel")
 const test = process.argv.includes('--check')
 const model = process.argv.includes('--model')
-const entry = model ? {entryPoints:['tools/model.js']} : test||reel ? {
+const entry = model ? {entryPoints:[process.argv.includes('--native')?'../Pipeline/export.js':'tools/model.js']} : test||reel ? {
  stdin:{
   contents:read('src/main.js').replace('init();frame(performance.now())',reel?'init();replay()':'init();runTests()')+read(reel?'tests/reel.js':'tests/play.js'),
   resolveDir:process.cwd()+'/src'

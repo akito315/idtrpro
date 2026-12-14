@@ -1,0 +1,169 @@
+extends RefCounted
+# Mesh data is stored once per distinct piece (including skinned character parts).
+const TYPES={
+ "tailored":[20,"stucco",.38],
+ "ganges":[18,"asphalt",2.],"flotsam":[19,"dust",1.],
+ "branches":[15,"grass",2.],"undergrowth":[16,"grass",3.],"grime":[17,"dust",.24],
+ "plaster":[0,"paint",3.4],"aged":[0,"stucco",3.1],"brick":[1,"brick",3.5],
+ "marble":[2,"clad",4.],"ironSheet":[3,"tin",2.5],"road":[4,"asphalt",4.5],
+ "dust":[5,"dust",4.],"grass":[5,"grass",5.],"teak":[6,"wood",2.],
+ "sign":[7,"paint",3.],"window":[8,"clad",3.],"water":[9,"asphalt",5.],
+ "Foliage":[10,"grass",2.],"paint":[11,"paint",2.],"metal":[12,"tin",1.7],
+ "trim":[12,"tin",3.],"cotton":[13,"stucco",.38],"stone":[14,"stucco",2.5]
+}
+var archive=ZIPReader.new()
+var info
+var plan
+var materials={}
+var meshes={}
+var night=0.
+var east=false
+func _init():
+ var err=archive.open("res://art/city.pak")
+ if err!=OK: push_error("city.pak "+error_string(err))
+ info=JSON.parse_string(archive.read_file("catalog").get_string_from_utf8())
+ plan=info.plan
+ preload("motion.gd").setup(info)
+
+func tex(kind,part):
+ return load("res://art/%s_%s.jpg"%[kind,part])
+
+func mat(kind,terrain=false):
+ var key=kind+str(terrain)
+ if not materials.has(key):
+  var args=TYPES[kind]
+  var m=ShaderMaterial.new()
+  m.shader=preload("res://shaders/city.gdshader")
+  m.set_shader_parameter("terrain",terrain)
+  m.set_shader_parameter("dusk",night)
+  m.set_shader_parameter("family",args[0])
+  m.set_shader_parameter("metres",args[2])
+  m.set_shader_parameter("pigment",load("res://art/signs.png") if kind=="sign" else tex(args[1],"color"))
+  if kind=="tailored":m.set_shader_parameter("pigment",load("res://art/Tailor.png"))
+  if kind=="branches":m.set_shader_parameter("pigment",load("res://art/branches.png"))
+  m.set_shader_parameter("arm",tex(args[1],"arm"))
+  m.set_shader_parameter("relief",tex(args[1],"normal"))
+  m.set_shader_parameter("wear",tex("dust","color"))
+  m.set_shader_parameter("flake",tex("brick","color"))
+  materials[key]=m
+ return materials[key]
+
+func mesh(id):
+ if meshes.has(id):return meshes[id]
+ var desc=info.meshes[id]
+ var stream=archive.read_file(str(id))
+ var arrays=[]
+ arrays.resize(Mesh.ARRAY_MAX)
+ var cursor=0
+ for i in desc.size.size():
+  var n=int(desc.size[i])
+  if n>0:
+   var chunk=stream.slice(cursor,cursor+n)
+   var slot=[Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_INDEX,Mesh.ARRAY_BONES,Mesh.ARRAY_WEIGHTS,Mesh.ARRAY_TEX_UV2][i]
+   arrays[slot]=chunk.to_int32_array() if i in [4,5] else (chunk.to_float32_array() if i==6 else bytes_to_var(chunk))
+   cursor+=n
+ var a=ArrayMesh.new()
+ a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+ meshes[id]=a
+ return a
+
+var contact
+func make(parent,kind):
+ var out=Node3D.new()
+ parent.add_child(out)
+ var nodes=[]
+ var rig={}
+ var city=kind=="city"
+ for src in info.sections[kind]:
+  var id=int(src.id)
+  var part
+  if id<0:
+   part=Node3D.new()
+  else:
+   part=MeshInstance3D.new()
+   part.mesh=mesh(id)
+   var def=info.meshes[id]
+   var family=def.type if src.override=="" else src.override
+   if family=="plaster" and def.radius>250:family="dust"
+   part.material_override=mat(family,city)
+   if city:
+    part.extra_cull_margin=6
+    part.visibility_range_end=0 if def.radius>48 else (240 if def.radius>14 else (163 if def.radius>5 else 96))
+   if family in ["water","sign","road","grass","dust"]:part.cast_shadow=0
+  var m=src.m
+  part.transform=Transform3D(Vector3(m[0],m[1],m[2]),Vector3(m[4],m[5],m[6]),Vector3(m[8],m[9],m[10]),Vector3(m[12],m[13],m[14]))
+  if src.name!="":
+   part.name=src.name
+   rig[src.name]=part
+  (out if src.parent<0 else nodes[int(src.parent)]).add_child(part)
+  nodes.append(part)
+ if kind.begins_with("man"):
+  out.set_meta("cast",int(kind.substr(3)))
+  if not contact:
+   contact=PlaneMesh.new()
+   contact.size=Vector2(1.12,.84)
+   contact.material=ShaderMaterial.new()
+   contact.material.shader=preload("res://shaders/contact.gdshader")
+  var patch=MeshInstance3D.new()
+  patch.mesh=contact
+  patch.cast_shadow=0
+  out.add_child(patch)
+  patch.position.y=.042
+  patch.visibility_range_end=24.
+  rig.contact=patch
+  var skeleton=Skeleton3D.new()
+  rig.root.add_child(skeleton)
+  for i in nodes.size()-1:
+   var parent_id=int(info.sections[kind][i].parent)
+   skeleton.add_bone(nodes[i].name)
+   if i!=0:
+    skeleton.set_bone_parent(i,parent_id)
+    skeleton.set_bone_rest(i,nodes[i].transform)
+  skeleton.reset_bone_poses()
+  var geometry=nodes.back()
+  geometry.skeleton=geometry.get_path_to(skeleton)
+  geometry.skin=skeleton.create_skin_from_rest_transforms()
+  geometry.extra_cull_margin=1.
+  rig.skeleton=skeleton
+  rig.bindings=[]
+  for name in info.order:rig.bindings.append(skeleton.find_bone(name))
+  rig.eat=box(rig.wrist0,Vector3(0,-.105,-.041),Vector3(.093,.068,.08),"d28436")
+  rig.smoke=box(rig.wrist0,Vector3(.01,-.119,0),Vector3(.008,.088,.008),"edebe0")
+  rig.phone=box(rig.wrist0,Vector3(.019,-.083,0),Vector3(.011,.14,.072),"17202b")
+  for prop in [rig.phone,rig.eat,rig.smoke]:prop.visible=false
+ out.set_meta("rig",rig)
+ if kind.begins_with("man"):preload("motion.gd").pose(out,0.,0.,"idle")
+ return out
+
+func ground(p):
+ if east:return minf(2.77,maxf(0.,floorf(-p.x/.71)*.198)) if p.x<0 else (.53 if absf(p.y-2.)<7.2 and p.x<20.6 else -.93)
+ return smoothstep(0.,33.,absf(p.y+.31*p.x+23.)-24.)*(1.75*sin(p.y*.022)*cos(.027*p.x)+1.08*sin(.034*p.x+.017*p.y)+4.7*exp(-p.distance_squared_to(Vector2(104,51))*.00095))
+
+func at(p,h=0.):
+ return Vector3(p.x,ground(p)+h,p.y)
+
+func shape(parent,geometry,pos,color,lit=0.):
+ var item=MeshInstance3D.new()
+ item.mesh=geometry
+ item.position=pos
+ var m=StandardMaterial3D.new()
+ m.albedo_color=Color(color)
+ if lit>0:
+  m.emission_enabled=true
+  m.emission=Color(color)
+  m.emission_energy_multiplier=lit
+ item.material_override=m
+ parent.add_child(item)
+ return item
+
+func box(parent,pos,size,color,lit=0.):
+ var b=BoxMesh.new()
+ b.size=size
+ return shape(parent,b,pos,color,lit)
+
+func ring(parent,pos,r,color):
+ var t=TorusMesh.new()
+ t.outer_radius=r
+ t.inner_radius=r-.054
+ t.rings=36
+ return shape(parent,t,pos,color,1.25)
