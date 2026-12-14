@@ -1,0 +1,38 @@
+name: Package India Travel Simulator 0.11.0
+on:
+  push:
+    branches: [build/v0.11.0]
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'akito315/idtrpro'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Assemble the Windows preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/packages"
+          cat .github/release/win.part* >"$RUNNER_TEMP/packages/India-Travel-Simulator-v0.11.0-Windows-x64.zip"
+          cp .github/release/SHA256SUMS.txt "$RUNNER_TEMP/packages/"
+          (cd "$RUNNER_TEMP/packages" && sha256sum -c SHA256SUMS.txt)
+      - name: Attach the preview to the existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          draft=$(gh api repos/akito315/idtrpro/releases/482080200 --jq '[.draft,.tag_name,.target_commitish] | @tsv')
+          test "$draft" = "$(printf 'true\tv0.11.0\t089799d5a9d1c6ca0e410da4ea77a31d8453ac3f')"
+          for file in "$RUNNER_TEMP/packages/"*; do
+            name=$(basename "$file")
+            if ! gh api repos/akito315/idtrpro/releases/482080200 --jq '.assets[] | select(.state=="uploaded") | .name' | grep -Fxq "$name"; then
+              gh release upload v0.11.0 "$file" --repo akito315/idtrpro
+            fi
+          done
