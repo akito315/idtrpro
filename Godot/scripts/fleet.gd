@@ -178,10 +178,11 @@ static func touches(d,point,padding):
  return absf(delta.cross(axis))<width(d)+padding and absf(delta.dot(axis))<LENGTH[d.i]+padding
 
 static func blocked(atlas,d,at,heading):
- var w=width(d)
- var long_end=LENGTH[d.i]-w*.76
- for ratio in [-1.,-.5,0.,.5,1.]:
-  if atlas.solid(at+heading*(long_end*ratio),w):return true
+ var half=Vector2(width(d),LENGTH[d.i])+Vector2.ONE*.01
+ var shift=body_center(d)-d.p
+ var steps=maxi(1,ceili(at.distance_to(d.p)/.25))
+ for j in range(1,steps+1):
+  if atlas.blocked_box(d.p.lerp(at,float(j)/steps)+shift,heading,half):return true
  return false
 
 static func controls(d,dt):

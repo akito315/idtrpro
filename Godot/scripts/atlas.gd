@@ -1,4 +1,5 @@
 extends RefCounted
+const MUMBAI_EDGE=Vector2(186.,158.)
 const CELL=4
 const WIDTH=94
 const HEIGHT=80
@@ -52,7 +53,10 @@ func _init(info,testing):
   net[e.a].append(e.b)
   net[e.b].append(e.a)
  for b in plan.solids:
-  var r=Vector2.ONE*(sqrt(b.w*b.w+b.d*b.d)+2.6)
+  # Perimeter is continuous, independent of the bridge-rail exception below.
+  if b.type=="wall" and is_equal_approx(b.d,2.02) and (is_equal_approx(absf(b.x),MUMBAI_EDGE.x) or is_equal_approx(absf(b.z),MUMBAI_EDGE.y)):
+   continue
+  var r=Vector2.ONE*(sqrt(b.w*b.w+b.d*b.d)+4.2)
   var lo=cell(Vector2(b.x,b.z)-r)
   var hi=cell(Vector2(b.x,b.z)+r)
   for x in range(lo.x,hi.x+1):
@@ -108,8 +112,8 @@ func cell(p):return Vector2i((p/12.).floor())
 
 func obstacle(p,half,angle):
  var shape={"type":"prop","x":p.x,"z":p.y,"c":cos(angle),"s":sin(angle),"w":half.x,"d":half.y}
- var lo=cell(p-Vector2.ONE*(half.length()+1.3))
- var hi=cell(p+Vector2.ONE*(half.length()+1.3))
+ var lo=cell(p-Vector2.ONE*(half.length()+4.2))
+ var hi=cell(p+Vector2.ONE*(half.length()+4.2))
  for x in range(lo.x,hi.x+1):
   for z in range(lo.y,hi.y+1):
    var k=Vector2i(x,z)
@@ -117,7 +121,9 @@ func obstacle(p,half,angle):
    grid[k].append(shape)
 
 func solid(p,r=.36,ignore_fence=false):
+ if absf(p.x)+r>MUMBAI_EDGE.x or absf(p.y)+r>MUMBAI_EDGE.y:return true
  for b in grid.get(cell(p),[]):
+  if b.has("switch") and b.switch.active!=b.replacement:continue
   if ignore_fence and b.type=="wall":continue
   var x=p.x-b.x
   var y=p.y-b.z
@@ -126,7 +132,32 @@ func solid(p,r=.36,ignore_fence=false):
   if u*u+v*v<r*r:return true
  return false
 
+func blocked_box(p:Vector2,forward:Vector2,half:Vector2)->bool:
+ # Separating axes in the vehicle frame and the original rotated footprint.
+ var side=forward.orthogonal()
+ var room=MUMBAI_EDGE-p.abs()-forward.abs()*half.y-side.abs()*half.x
+ if minf(room.x,room.y)<0.:return true
+ for b in grid.get(cell(p),[]):
+  if b.has("switch") and b.switch.active!=b.replacement:continue
+  var delta=p-Vector2(b.x,b.z)
+  var wall_side=Vector2(b.c,-b.s)
+  var wall_forward=Vector2(b.s,b.c)
+  var c=absf(side.dot(wall_side))
+  var s=absf(forward.dot(wall_side))
+  if absf(delta.dot(side))>=half.x+b.w*c+b.d*s:continue
+  if absf(delta.dot(forward))>=half.y+b.w*s+b.d*c:continue
+  if absf(delta.dot(wall_side))>=b.w+half.x*c+half.y*s:continue
+  if absf(delta.dot(wall_forward))>=b.d+half.x*s+half.y*c:continue
+  return true
+ return false
+
 func slide(pos,delta,r,under_bridge=false):
+ var steps=maxi(1,ceili(delta.length()/maxf(.08,r*.65)))
+ var q=pos
+ for i in steps:q=_slide_once(q,delta/steps,r,under_bridge)
+ return q
+
+func _slide_once(pos,delta,r,under_bridge):
  var q=pos+delta
  if not solid(q,r,under_bridge):return q
  q=Vector2(pos.x+delta.x,pos.y)

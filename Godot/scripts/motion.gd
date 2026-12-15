@@ -3,11 +3,12 @@ static var clips={}
 static var contacts={}
 static var joints=[]
 static var moves=[]
-static func setup(info):
+static func setup(info,delivery={}):
+ moves=info.clips.keys()
+ preload("hero_delivery.gd").integrate(info,delivery)
  joints=info.order
  clips=info.clips
  contacts=info.contacts
- moves=clips.keys()
  # Convert once per shared clip. Shortest-arc interpolation avoids wrap at the crawl recovery.
  for clip in clips.values():
   for row in clip:
@@ -37,25 +38,32 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
   low="tread"
   blend=clampf(power,0.,1.)
  elif style in ["drive","passenger","board","alight","tread","bank","jump","fall","recover","eat","smoke","shield"]:u=phase
+ elif style=="spar" and id==0:u=phase
  elif style=="repair":u=t/5.17
  elif style=="carry":u=clampf((1.72-maxf(0.,person.get_meta("rig").get("talk_until",t)-t))/1.72,0.,.999)
  elif style=="dance_break":u=t
  elif style in ["dance","counter","evade"]:u=t*.5
  var b=person.get_meta("rig")
- var sample=fposmod(u,1.)*47.
- var j=int(sample)
- var part=sample-j
+ # The two sides of a blend may have different frame counts. Sample each at its own rate.
  var take=clips.get(style+"_"+str(id),clips[style])
+ var once=style in ["jump","fall","recover","eat","smoke","board","alight","bank"] or (style=="spar" and id==0)
+ var cursor=clampf(u,0.,1.) if once else fposmod(u,1.)
+ var sample=cursor*(take.size()-1)
+ var j=mini(int(sample),take.size()-2)
+ var part=sample-j
  var first=take[j]
  var second=take[j+1]
- var base=clips.get(low+"_"+str(id),clips[low])[j] if low!="" else null
- var mixpart=part
- var mixend=clips.get(low+"_"+str(id),clips[low])[j+1] if low!="" else null
- if low=="tread":
-  var rest=fposmod(t*.30,1.)*47.
-  base=clips.tread[int(rest)]
-  mixend=clips.tread[int(rest)+1]
-  mixpart=rest-int(rest)
+ var base=null
+ var mixend=null
+ var mixpart=0.
+ if low!="":
+  var secondary=clips.get(low+"_"+str(id),clips[low])
+  var secondary_phase=fposmod(t*.30,1.) if low=="tread" else cursor
+  var rest=secondary_phase*(secondary.size()-1)
+  var a0=mini(int(rest),secondary.size()-2)
+  base=secondary[a0]
+  mixend=secondary[a0+1]
+  mixpart=rest-a0
  var bob=lerpf(first[0],second[0],part)
  b.body.position.y=lerpf(lerpf(base[0],mixend[0],mixpart),bob,blend) if base!=null else bob
  for i in joints.size():
@@ -108,11 +116,19 @@ static func pose(person,t,power=1.,style="walk",phase=0.):
  var curve=style+"_"+str(id)
  if not contacts.has(curve):curve=style
  if contacts.has(curve) and person.is_inside_tree() and not b.get("wading",false):
-  plant(b,contacts[curve],j,part,t,style)
+  # Ground support follows the same gait mix as the leg pose.
+  var low_key=low+"_"+str(id)
+  var other=contacts.get(low_key,contacts.get(low)) if low!="" else null
+  plant(b,contacts[curve],j,part,t,style,other,blend,cursor)
  else:b.erase("pins")
  if style in ["phone","eat","smoke"]:
   var target=b.neck.position+Vector3(-.085 if style=="phone" else -.021,.122 if style=="phone" else .063,-.135 if style=="phone" else -.191)
-  reach(b.arm0,b.elbow0,b.wrist0,target,Vector3(-.38,-1.,.19),.81 if style=="phone" else .6*pow(sin(PI*fposmod(u,1.)),2.))
+  var weight=.81 if style=="phone" else .60*pow(sin(PI*cursor),2.)
+  if id==0 and style!="phone" and clips.has(style+"_0"):
+   # With a cleaned clip only correct small near-mouth errors. Don't drag a withdrawn hand back.
+   var actual=b.arm0.transform*b.elbow0.transform*b.wrist0.position
+   weight*=1.-smoothstep(.035,.16,actual.distance_to(target))
+  reach(b.arm0,b.elbow0,b.wrist0,target,Vector3(-.38,-1.,.19),weight)
  for side in 2:
   var flex=.19
   if style in ["run","dance","hang"]:flex=.51
@@ -204,8 +220,14 @@ static func reach(upper,mid,tip,target,pole,weight):
  upper.quaternion=q.slerp(aim.normalized(),weight)
  mid.quaternion=mid.quaternion.slerp(joint.normalized(),weight)
 
-static func plant(b,track,index,fraction,clock,style):
- if not b.has("pins") or absf(clock-b.clock)>.24 or b.get("gait","")!=style:
+static func plant(b,track,index,fraction,clock,style,other=null,blend=1.,cursor=0.):
+ var is_hero=b.root.get_parent().get_meta("cast",0)==0
+ var locomotion=style in ["walk","run"]
+ var previous=b.get("gait","")
+ var same_stride=locomotion and previous in ["walk","run"] and is_hero
+ if same_stride and b.has("pins"):
+  b.gait=style
+ if not b.has("pins") or clock<b.clock or absf(clock-b.clock)>.24 or b.get("gait","")!=style:
   b.pins=[null,null]
   b.gait=style
  for side in 2:
@@ -214,8 +236,12 @@ static func plant(b,track,index,fraction,clock,style):
   var joint=b["knee"+k]
   var foot=b["ankle"+k]
   var support=lerpf(track[index][side],track[index+1][side],fraction)
+  if is_hero and other!=null and blend<1.:
+   var mix=cursor*(other.size()-1)
+   var j=mini(int(mix),other.size()-2)
+   support=lerpf(lerpf(other[j][side],other[j+1][side],mix-j),support,blend)
   var world=foot.global_position
-  if style=="walk" and b.root.get_parent().get_meta("cast",0)==0:
+  if style=="walk" and is_hero and not clips.has("walk_0") and blend>.99:
    # The Blender walk already contains a heel-to-toe roll on level ground.
    var v=Vector2(world.x,world.z)
    var height=b.floor_sample.call(v)

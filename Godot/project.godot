@@ -2,12 +2,29 @@
 config_version=5
 [application]
 config/name="India Travel Simulator • Mithi"
-config/version="0.11.0"
+config/version="0.11.2"
 run/main_scene="res://Mumbai.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://art/icon.png"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="India Travel Simulator Godot"
+
+[autoload]
+ContactPolicy="*res://physics/contact_policy.gd"
+
+[layer_names]
+3d_physics/layer_1="World"
+3d_physics/layer_2="Character"
+3d_physics/layer_3="Vehicle"
+3d_physics/layer_4="Ragdoll"
+
+[physics]
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=16
+3d/solver/contact_max_allowed_penetration=0.01
+
+[india]
+contact/margin_m=0.01
 
 [display]
 window/size/viewport_width=1440

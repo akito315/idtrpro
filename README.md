@@ -1,4 +1,12 @@
-# 印度旅行模擬器　0.11.0
+# 印度旅行模擬器 v0.11.2 ｜ 交通及閃避整合預覽
+
+用 **Godot 4.7.2** 匯入 [Godot/project.godot](Godot/project.godot)。主場景係 [Mumbai.tscn](Godot/Mumbai.tscn)。車輛逼近時按英文字母 **O** 主動側閃。原有駕駛、乘客同車損系統保留。
+
+- [整合紀錄與限制](Docs/Traffic-0.11.2/RECORD-v0.11.2.md) · [開發規則](AGENTS.md) · [進度](Docs/CHECKLIST.md) · [待辦](Docs/NEXT.md)
+- 呢個分支包含遊戲原始碼同執行所需嘅原有資產。新翻滾、驚嚇動作同近景晾衫仍待本機 Blender 交付。暫時沿用現有動作，未做 Windows 實機遊玩或全城穿模驗收。
+- 接手時先核對版本同文件，等玩家明確指示再開工。私人參考素材、技術頁設定同交接原片唔包含喺公開版本。
+
+## 舊版 v0.11.0 下載及玩法
 
 [**Windows 11 x64 下載**](https://github.com/akito315/idtrpro/releases/download/v0.11.0/India-Travel-Simulator-v0.11.0-Windows-x64.zip)　·　[SHA-256](Docs/SHA256SUMS-v0.11.0.txt)　·　[發行頁](https://github.com/akito315/idtrpro/releases/tag/v0.11.0)　·　[驗收清單](Docs/CHECKLIST.md)　·　[遊戲企劃](Docs/Design.pdf)
 

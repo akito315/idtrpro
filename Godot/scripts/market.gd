@@ -25,6 +25,8 @@ func place(key,x,z,height=0.,turn=0.,footprint=Vector2.ZERO):
  obj.position=game.a.at(p,height)
  obj.rotation.y=lot.a+turn
  for child in obj.find_children("*","MeshInstance3D",true,false):
+  if key!="ceiling_fan" and child.mesh and child.get_child_count()==0:
+   child.create_convex_collision(true,true)
   child.visibility_range_end=57. if key in ["metal_office_desk","rollershutter_door"] else 35.
   if "blades" in str(child.name):rotors.append(child)
  if footprint!=Vector2.ZERO:

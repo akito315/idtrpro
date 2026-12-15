@@ -3,6 +3,7 @@ var a=preload("assets.gd").new()
 var env=Environment.new()
 var sun=DirectionalLight3D.new()
 var cam=Camera3D.new()
+var contacts=preload("../physics/city_contacts.gd").new()
 var city=Node3D.new()
 var player
 var story=preload("story.gd").new()
@@ -158,6 +159,7 @@ var reel_marker=[]
 var river_stamps=[Vector2(-5,47),Vector2(-7,-77),Vector2(17,1)]
 var last_night=false
 var gesture=""
+var panic_points=0
 var knocked=0.
 var length=0.
 func forward(a0):return Vector2(-sin(a0),-cos(a0))
@@ -206,6 +208,7 @@ func _ready():
  lighting()
  rain_setup()
  a.make(city,"city")
+ a.delivery.attach(city)
  preload("streetscape.gd").new().build(self)
  market.build(self)
  for c in a.plan.carts:
@@ -216,6 +219,7 @@ func _ready():
  player=a.make(self,"man0")
  player.position=a.at(p)
  street=preload("street.gd").new(self)
+ contacts.install(self)
  for j in 4:
   var r=a.ring(self,Vector3.ZERO,1.,"d6ded2")
   r.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -243,7 +247,9 @@ func _ready():
  if not author:get_window().files_dropped.connect(drop_files)
  if "gangaSeals" not in data:data.gangaSeals=0
  atlas.explore(p)
+ contacts.sync()
  follow(0.)
+ a.delivery.update_lod(cam)
  update_city()
  print("MITHI READY")
  if "--test" in args or "--shots" in args or "--travel" in args:
@@ -269,6 +275,7 @@ func river_visit():
  east=not east
  a.east=east
  city.visible=not east
+ if east:a.delivery.suspend()
  river.visible=east
  p=GHAT if east else STATION
  shore=p
@@ -581,6 +588,7 @@ func update_city():
    pay(0)
 
 func walk(dt,axis):
+ if player.has_meta("impact_active"):return
  var run=(key(KEY_SHIFT) or (pad()>=0 and Input.is_joy_button_pressed(pad(),JOY_BUTTON_A))) and not energy_lock and vitals[2]<96
  var move=(forward(view)*(-axis.y)+forward(view-PI*.5)*axis.x).limit_length(1.)
  if street.exiting>0 or street.travel>0:return
@@ -657,6 +665,7 @@ func follow(dt):
  var v=street.driver!=null
  if manual<=0 and (v or street.travel>0 or craft):view=lerp_angle(view,yaw,1.-exp(-4.1*dt))
  if aerial:
+  contacts.free_camera()
   cam.look_at_from_position(a.at(p,97)+Vector3(0,0,46),a.at(p+Vector2(0,-13)))
   return
  var f=forward(view)
@@ -665,16 +674,18 @@ func follow(dt):
  if afloat or craft:
   base=Vector3(p.x,(.49 if afloat else 1.22)+a.water(p),p.y)
  if v and street.cabin:
+  contacts.free_camera()
   var mount=street.driver.ob.to_global(Fleet.SEAT[street.driver.i]+Vector3(.0,.734,-.265))
   cam.look_at_from_position(mount,mount+dir*4.-Vector3.UP*(pitch*3.))
   return
  var s=Vector3(-f.y,0,f.x)*(.49 if not v else 0.)
  var dist=6.48 if v or craft else 3.45
  if not east:
-  for i in range(2,14):
-   var length=i*dist/13.
-   if atlas.solid(p-f*length+Vector2(s.x,s.z),.21,true):
-    dist=maxf(.57,length-.36)
+  var samples=ceili(dist/.095)
+  for i in range(1,samples+1):
+   var length=i*dist/samples
+   if atlas.solid(p-f*length+Vector2(s.x,s.z),.15,immersed or craft!=null):
+    dist=maxf(.12,length-.17)
     break
  elif p.x-f.x*dist< -14.2:dist=clampf((p.x+14.2)/maxf(.02,f.x),.56,dist)
  var look=dir*cos(pitch)-Vector3.UP*sin(pitch)
@@ -687,7 +698,7 @@ func follow(dt):
    pos.y=clampf(pos.y,a.water(p)+.31,a.water(p)+1.78)
   else:pos.y=maxf(pos.y,a.water(eye)+.38)
  else:pos.y=maxf(a.ground(eye)+.38,pos.y)
- cam.look_at_from_position(pos,base+s+look*4.7)
+ contacts.boom(base+s,pos,base+s+look*4.7)
  if dizzy>0:cam.rotate_object_local(Vector3.FORWARD,.041*dizzy*sin(time*2.))
 
 func toggle(name):
@@ -731,6 +742,7 @@ func _input(e):
  if e is InputEventKey and e.pressed and not e.echo:press(e.keycode)
 
 func press(k):
+ if (player.has_meta("impact_active") or player.has_meta("panic_dive")) and k in [KEY_F,KEY_K,KEY_E,KEY_SPACE]:return
  if k==KEY_F11:
   var full=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
   DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -841,7 +853,7 @@ func press(k):
     vy=6.5
     vitals[1]-=8
 
-func _process(delta):
+func _physics_process(delta):
  if frozen:return
  ui.queue_redraw()
  if panel!="":return
@@ -856,6 +868,7 @@ func _process(delta):
  dancing-=dt
  length-=dt
  if trial.mode>=0:
+  contacts.free_camera()
   trial.tick(dt)
   return
  var axis=input_axis()
@@ -867,12 +880,15 @@ func _process(delta):
    pitch=clampf(pitch+look.y*dt*1.76,-.28,.69)
    manual=1.6
  var old_speed=street.speed
- var n=ceili(dt/.03)
+ var n=maxi(1,ceili(dt/.02))
  for _i in n:
   if craft:sail(dt/n,axis)
   elif street.driver:street.drive(dt/n,axis)
-  else:walk(dt/n,axis)
+  elif not contacts.panic_step(dt/n,axis):
+   walk(dt/n,axis)
+   contacts.after_walk(dt/n)
   if not east:street.tick(dt/n)
+  contacts.sync()
  if east:
   for i in visitors.size():
    var v=visitors[i]
@@ -890,6 +906,7 @@ func _process(delta):
     var ritual=Wardrobe.SOCIAL[(i+int(time/5.))%Wardrobe.SOCIAL.size()]
     if raining:ritual="shield"
     Motion.pose(v,time+i,0.,ritual,fposmod(time*.48,1.))
+  contacts.sync()
  if not craft and not afloat and (not immersed or velocity.length()<.12):
   for r in wake:r.visible=false
  wet=move_toward(wet,1. if raining else 0.,dt*.053)
@@ -912,7 +929,12 @@ func _process(delta):
   atlas.save()
  follow(dt)
 
+func _process(_delta):
+ if not frozen and panel=="" and trial.mode<0 and city.visible:
+  a.delivery.update_lod(cam)
+
 func _exit_tree():
+ a.delivery.finish()
  if atlas:atlas.save()
 
 # Author mode uses a temporary passport. No write-through into the travel save.

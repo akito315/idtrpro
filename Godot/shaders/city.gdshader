@@ -21,6 +21,8 @@ uniform float rain=0.;
 uniform float metres=3.0;
 uniform float dusk;
 uniform bool terrain=false;
+uniform bool perimeter_batch=false;
+uniform vec2 map_extent;
 varying vec3 loc;
 varying vec3 wall;
 varying vec3 nw;
@@ -106,6 +108,9 @@ vec3 soft_n(vec3 n,vec2 uv,vec3 p,vec3 bump){
 }
 void fragment(){
  vec3 n=normalize(nw),an=abs(n),P=wall;
+ // In city.pak only this combined batch holds the outer walls and the bridge railings.
+ // Clip the narrow strips at the map extent, leaving interior bridge railings intact.
+ if(perimeter_batch && any(lessThan(abs(abs(P.xz)-map_extent),vec2(.21)))) discard;
  float view_dist=length(VERTEX);
  vec3 col=pow(max(tint,vec3(.003)),vec3(2.0));
  if (OUTPUT_IS_SRGB)col=pow(col,vec3(.4545));

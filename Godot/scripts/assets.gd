@@ -19,24 +19,29 @@ var materials={}
 var meshes={}
 var night=0.
 var east=false
+var delivery
 func _init():
  var err=archive.open("res://art/city.pak")
  if err!=OK: push_error("city.pak "+error_string(err))
- info=JSON.parse_string(archive.read_file("catalog").get_string_from_utf8())
+ var catalog=archive.read_file("catalog")
+ info=JSON.parse_string(catalog.get_string_from_utf8())
  plan=info.plan
- preload("motion.gd").setup(info)
+ delivery=preload("district_delivery.gd").new(self,catalog)
+ preload("motion.gd").setup(info,delivery.hero)
  preload("fleet.gd").setup(info)
 
 func tex(kind,part):
  return load("res://art/%s_%s.jpg"%[kind,part])
 
-func mat(kind,terrain=false):
- var key=kind+str(terrain)
+func mat(kind,terrain=false,perimeter=false):
+ var key=kind+str(terrain)+str(perimeter)
  if not materials.has(key):
   var args=TYPES[kind]
   var m=ShaderMaterial.new()
   m.shader=preload("res://shaders/city.gdshader")
   m.set_shader_parameter("terrain",terrain)
+  m.set_shader_parameter("perimeter_batch",perimeter)
+  if perimeter:m.set_shader_parameter("map_extent",preload("atlas.gd").MUMBAI_EDGE)
   m.set_shader_parameter("dusk",night)
   m.set_shader_parameter("family",args[0])
   m.set_shader_parameter("metres",args[2])
@@ -112,7 +117,7 @@ func make(parent,kind):
      windshield.roughness=.14
     part.material_override=windshield
     part.cast_shadow=0
-   else:part.material_override=mat(family,city)
+   else:part.material_override=mat(family,city,city and id==1312 and family=="stone")
    if city:
     part.extra_cull_margin=6
     part.visibility_range_end=0 if def.radius>48 else (240 if def.radius>14 else (163 if def.radius>5 else 96))
@@ -123,6 +128,7 @@ func make(parent,kind):
    part.name=src.name
    rig[src.name]=part
   (out if src.parent<0 else nodes[int(src.parent)]).add_child(part)
+  if city and delivery.retired.has(nodes.size()):delivery.retired[nodes.size()].append(part)
   nodes.append(part)
  if kind.begins_with("man"):
   out.set_meta("cast",int(kind.substr(3)))

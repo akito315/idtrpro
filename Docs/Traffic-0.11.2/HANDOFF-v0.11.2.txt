@@ -1,0 +1,18 @@
+貼畀「建立技術學習記錄」嗰個雲端對話
+──────────────────────
+請將你已完成嘅 004 晾衫示例交接畀《印度旅行模擬器》v0.11.2 使用。只整理現成檔案及報告，唔開新一輪 GEN，唔喺雲端做 Blender 工作，唔遙控我部電腦。
+
+請先核對你自己嘅 晾衫示例工作目錄，列出真正存在嘅 GLB、腳本、預覽、衣物清單、碰撞報告及授權。核實示例有幾多件衫、固定點偏移、循環時間、動畫名同軌道數。打包可交接檔案成 ITS-Laundry-004-v0.11.2.zip，附相對路徑、SHA256、用途、未驗證項目，喺對話畀我下載。唔放私人素材或憑證，唔發佈 GitHub。
+
+目標係用返原本孟買地段。主專案 Godot/scripts/district_delivery.gd 已可喺 LOD0 接收單一 Breeze-loop 或 Breeze、4 秒、只有 weights 嘅 GLB，無外部 URI、相機、骨架或執行腳本。LOD1、LOD2 只收靜態版。唔可以將六個示例露台直接當做 279 個地段。列出邊批實際地段、模型、矩陣、碰撞同 manifest 仲欠資料，無就寫未核實。真正修改模型交畀我 Windows 本機 Blender MCP。唔好假設另一個對話睇到你嘅資料夾。完成後 SEND RECORD。
+
+貼畀 Windows 本機 Codex（MCP）
+──────────────────────
+請接手《印度旅行模擬器》v0.11.2 嘅 Blender 部分。只處理今次指定動畫同已有晾衫交接，唔改 Godot、唔改玩法、唔操作桌面、唔自行上傳。工作根目錄 <IndiaTravelSimulator>，參考資料只放 reference_mcp。
+先讀 AGENTS.md 同 LOCAL-HANDOFF.md，核實 Pipeline\MCP\PanicMotions.py 可用。亦可以由已解壓嘅 v0.11.2 交接包讀該腳本。先透過 Blender MCP get_scene_info 核實 Windows 本機正確場景、未儲存工作、主角骨架同實際檔案，另存副本。連唔到就回報原始錯誤同停止 3D 工作，唔開公網端口，唔用雲端 Blender。保留唯一未命名主角嘅外觀、比例同背囊。檔案唔齊先列缺項，唔當作已收到。
+1. 用 MCP 喺獨立工作副本以乾淨 Mixamo deform rig、米制、Z 向上、角色面向 +Y、腳底 Z=0、骨架世界矩陣為單位矩陣、Root > Hips、無活動 NLA 或約束製作。唔好將舊 17 骨當 Mixamo。先核對同名骨、朝向、蒙皮、手指同背囊。只有舊 17 骨就喺副本做好重定向先繼續。
+2. 經 MCP 用 runpy.run_path 載入 PanicMotions.py。rig 係當前副本骨架，skin 係包括鞋、衣物同背囊嘅可見蒙皮 Mesh 清單，out 係新嘅本機輸出資料夾。對 Panic_Dive_Roll 同 NearMiss_Flinch 分別呼叫 bake(rig,skin,clip) 同 preview(rig,skin,clip,out)。腳本唔會自行執行。需要重新渲染用新 out，修改已有 Action 唔好重新 bake 覆蓋。
+3. 30 fps。翻滾 1.5 秒，第 1 至 46 格，Root 沿 +X 側移。檢查護頭、肩背接地、單膝支撐、腳底及背囊有無穿地。驚嚇 1 秒，第 1 至 31 格，上身相對首格疊加，骨盆同雙腳唔郁。眼眉同嘴形按原有面部控制器微調。兩角度共 154 張連終點。逐格睇，核對 ground.csv、關節、重心、非接觸位置 2 cm 間隙，修正後重新輸出。CSV 只查地面。無 ffmpeg 就保留 PNG 序列，唔好聲稱有 MP4。
+4. 真正睇完合格先喺該 take 嘅每個動作資料夾寫 reviewed.txt，記低檢視範圍、修改同限制。用 export_reviewed(rig,skin,clip,out) 匯出獨立 GLB 同配對 17 骨 JSON。檢查時長、Y-up、-Z 前方、起點、Root 實際位移同雙腳。將兩個已審核 JSON 放 Models\Delivery\Panic\，檔名 Panic_Dive_Roll.json 同 NearMiss_Flinch.json。GLB 同預覽保留喺相同交接包。另存 .blend。唔覆蓋舊檔，唔上傳私人原片或連結原片嘅工程。
+5. 收到 004 示例如要套入真正建築，先揀一個已核實地段做副本。保留座標、外牆、地板厚度、欄杆及碰撞分件。只郁衣物，固定夾位，4 秒無縫循環，近景單一 Breeze-loop，遠景靜態。核對 GEN002 manifest 同 lot ID，冇實檔唔好自行替換。保留原版回退。
+完成後 SEND RECORD，列出本機相對檔名、SHA256、逐格問題、通過同未通過項目，交回 GLB、JSON、預覽及報告。唔好將本機儲存講成已同步或已整合。

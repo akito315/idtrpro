@@ -1,12 +1,13 @@
 extends RefCounted
 # Facade fixtures and market textiles share per-block draw calls.
 var bins={}
+var lot_group=-1
 var rng=RandomNumberGenerator.new()
 var frame=Transform3D.IDENTITY
 const LINEN=["87363a","cca974","efe5c9","356779","253249","9b4e27","58706a","ab7876"]
 func add(kind,center,axes,color):
  var position=frame*center
- var tag=Vector3i(floori(position.x/42.),floori(position.z/42.),kind)
+ var tag=Vector4i(floori(position.x/42.),floori(position.z/42.),kind,lot_group)
  if not bins.has(tag):bins[tag]=[]
  bins[tag].append([Transform3D(frame.basis*axes,position),Color(color)])
 func box(center,size,color):
@@ -88,7 +89,9 @@ func garlands():
 func build(game):
  rng.seed=842
  var address=0
- for lot in game.a.plan.lots:
+ for index in game.a.plan.lots.size():
+  var lot=game.a.plan.lots[index]
+  lot_group=index if game.a.delivery.lots.get(index,"keep")=="replace" else -1
   if lot.kind==3 or lot.get('rebuilt',false):continue
   var rot=Basis(Vector3.UP,lot.a)
   var front=Vector2(lot.x+lot.s*lot.d,lot.z+lot.c*lot.d)
@@ -96,17 +99,20 @@ func build(game):
   address+=1
   if lot.kind==2:
    var arcade=game.a.make(game.city,"arcade"+str((address+int(absf(lot.x)*13))%8))
+   game.a.delivery.detail(index,arcade)
    arcade.transform=frame
    arcade.scale=Vector3(lot.w*.181,1.,1.)
    for piece in arcade.get_children():piece.visibility_range_end=141.
   else:
    if lot.kind==1 and lot.w>2.3 and address%4!=0:
     var veranda=game.a.make(game.city,"chawl"+str(address%3))
+    game.a.delivery.detail(index,veranda)
     veranda.transform=frame
     veranda.scale=Vector3(minf(1.67,lot.w*.39),1.,1.)
     for piece in veranda.get_children():piece.visibility_range_end=74.
    if rng.randf()<.79:utility(lot)
    if rng.randf()<.62:clothes(lot)
+ lot_group=-1
  for where in [Vector2(-20,-71),Vector2(-24,-82),Vector2(-28,-92)]:
   frame=Transform3D(Basis(Vector3.UP,.359),game.a.at(where))
   garlands()
@@ -130,3 +136,4 @@ func build(game):
   view.extra_cull_margin=.26
   view.material_override=game.a.mat("linen" if k.z==3 else "fixtures")
   decor.add_child(view)
+  game.a.delivery.detail(k.w,view)

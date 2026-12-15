@@ -220,7 +220,7 @@ func leave(instant=false):
   return
  for a in [-PI*.5,PI*.5,PI,0.]:
   var v=g.p+g.forward(g.yaw+a)*(SIZE[driver.i]+.67 if abs(a)<2 and a!=0. else 3.14)
-  if g.atlas.solid(v) or g.atlas.depth(v)>.35:continue
+  if g.atlas.solid(v) or g.atlas.depth(v)>.35 or not g.contacts.exit_clear(v):continue
   guest_exit=false
   parked=driver
   if parked.has("beam"):parked.beam.visible=false
@@ -381,12 +381,13 @@ func chase(dt):
   clear_heat()
   g.note("逃離追捕成功")
 
-func strike(d,h,player_driving):
+func strike(d,h,player_driving,confirmed_contact=false):
  var v=speed if player_driving else d.speed
  if h.dead or h.down>0. or h.get("onboard",false) or h.has("taxi") or h.get("transfer",0.)>0.:return
  if h.get("job","")=="serve" and not h.stand.visible:return
- if absf(v)<=3.1 or not Fleet.touches(d,h.p,.24):return
- h.dead=absf(v)>=13.2
+ if absf(v)<5. or (not confirmed_contact and not Fleet.touches(d,h.p,.24)):return
+ h.health=maxf(0.,h.get("health",100.)-absf(v)*3.6)
+ h.dead=h.health<=0.
  if h.has("ride"):abandon(h)
  h.down=33. if h.dead else 6.
  h.away=g.forward(d.yaw)*signf(v)
@@ -414,6 +415,7 @@ func strike(d,h,player_driving):
   else:scatter(other,h.p)
 
 func traffic(dt):
+ g.contacts.dispatch(dt)
  for d in cars:
   if d==driver or d.target=="" or not d.person:continue
   var old_yaw=d.yaw
@@ -438,6 +440,9 @@ func traffic(dt):
   var f=d.p.direction_to(q)
   var right=Vector2(-f.y,f.x)
   var limit=d.limit*(.81 if g.raining and d.temper!=1 else 1.)
+  if g.contacts.drive_ai(d,dt,q,limit,goal):
+   finish_traffic(d,dt,old_speed,old_yaw)
+   continue
   d.duck=maxf(0.,d.duck-dt)
   var sidestep=2.8 if d.duck>0 else (1.47*sin(g.time*1.67+d.limit) if d.temper==1 else -.64)
   if d.p.distance_to(g.p)<65:
@@ -475,15 +480,9 @@ func traffic(dt):
   d.side=move_toward(d.side,sidestep,dt*3.)
   d.speed=move_toward(d.speed,limit,dt*(12 if limit<d.speed else 4.))
   d.yaw=lerp_angle(d.yaw,g.angle((f+right*d.side*.37).normalized()),minf(1,dt*5.4))
-  if d!=ride and d.temper==1 and not driver and not g.afloat and not g.craft and g.knocked<=0 and g.jump<.39 and d.speed>4.2:
-   var gap=g.p-d.p
-   var heading=g.forward(d.yaw)
-   if absf(gap.cross(heading))<SIZE[d.i] and absf(gap.dot(heading))<Fleet.LENGTH[d.i]:
-    g.knocked=1.83
-    g.vitals[0]=maxf(1.,g.vitals[0]-d.speed*1.27)
-    g.music.fx("crash")
-    d.speed=0.
-    d.duck=1.61
+  finish_traffic(d,dt,old_speed,old_yaw)
+
+func finish_traffic(d,dt,old_speed,old_yaw):
   var next=d.p+g.forward(d.yaw)*dt*d.speed
   if Fleet.blocked(g.atlas,d,next,g.forward(d.yaw)):
    d.stall=d.get("stall",0.)+dt
@@ -500,9 +499,6 @@ func traffic(dt):
   else:
    d.speed=0.
    d.target=g.atlas.nearest(d.p)
-  if nearby<65.*65. and d.speed>3.1:
-   for h in people:
-    if h.p.distance_squared_to(d.p)<15.:strike(d,h,false)
   d.ob.position=g.a.at(d.p)
   d.ob.rotation.y=d.yaw
   if d.p.distance_squared_to(g.p)<1600.:
@@ -552,6 +548,7 @@ func tick(dt):
  ride_tick(dt)
  var f=g.forward(g.yaw)
  for h in people:
+  if h.ob.has_meta("impact_active"):continue
   if h.get("onboard",false):continue
   if h.has("taxi"):
    passenger(h,dt)
@@ -571,7 +568,6 @@ func tick(dt):
    if not h.has("ride") and h.run<=0.:
     h.away=evade
     h.run=.75
-  if driver:strike(driver,h,true)
   h.run-=dt
   h.down-=dt
   if h.down>0:
@@ -746,25 +742,26 @@ func resolve_traffic(dt):
    impact(a,1.14*relative*share,-direction,relative)
    impact(b,1.14*relative*(1.-share),direction,relative)
    if not event:continue
+   g.contacts.crash_pair(a,b,direction,relative)
    if active or a.p.distance_to(g.p)<12.:g.music.fx("crash")
    if responsible and relative>8.:wanted(1)
    if active:
     var other=b if a==driver else a
     if other!=ride and other.person and other.temper in [1,2] and relative>2.7:release_driver(other,true)
 
-func door_position(d,guest=false):
+func door_position(d,guest=false,ignore=null):
  for layer in [0.,.64,1.34]:
   var s=1. if guest else -1.
   for angle in [s*PI*.5,-s*PI*.5,PI,0.]:
    var distance=Fleet.width(d)+.57 if absf(angle)==PI*.5 else Fleet.LENGTH[d.i]+.56
    var q=d.p+g.forward(d.yaw+angle)*(distance+layer)
-   if g.atlas.solid(q,.295) or g.atlas.depth(q)>.25:continue
+   if g.atlas.solid(q,.35) or g.atlas.depth(q)>.25:continue
    var clear=true
    for other in cars:
     if Fleet.touches(other,q,.28):
      clear=false
      break
-   if clear:return q
+   if clear and g.contacts.exit_clear(q,ignore):return q
  return d.p
 
 func abandon(h):
@@ -905,7 +902,10 @@ func handle_driver(h,dt):
   Motion.pose(h.ob,g.time,0.,"phone")
   return true
  if h.run>0:return false
- var dest=door_position(d)
+ var dest=door_position(d,false,h.ob)
+ if dest==d.p:
+  if h.cool< -18.:abandon(h)
+  return true
  if h.cool< -18.:
   abandon(h)
   return false

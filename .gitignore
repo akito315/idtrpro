@@ -18,3 +18,9 @@ Pipeline/__pycache__/
 
 PrivateClips/
 Pipeline/work/
+/.project-private/
+
+# Local Blender MCP references, never commit these files.
+/reference_mcp/
+/Models/Delivery/
+/chat/
